@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org/). While the version starts
 with `0.`, a minor release may change commands or the ledger format.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-29)
 
 This will be the first published version. The code called "v0.1" existed only in the
 repository, without a tag, so everything below is new to anyone installing from PyPI.

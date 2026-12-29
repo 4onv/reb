@@ -8,7 +8,7 @@ On failure a tool returns `{"error": "<code>", "message": "<remedy>"}`.
 |---|---|---|---|
 | `list_profiles` | `reb profiles` | list | Built-in checklists and their allowed modes |
 | `open_engagement` | `reb init` | setup | Organization, aliases (other names and web domains: their sources never count as independent), mode, authorization, profile, language |
-| `ingest_source` | `reb ingest PATH` | inspect | Hash, check admissibility, extract, pseudonymize, record inventory evidence |
+| `ingest_source` | `reb ingest PATH` | inspect | Hash, check admissibility, extract, pseudonymize, record inventory evidence. Repeat it with `names` to clean what is already stored |
 | `read_source` | `reb read SRC` | inspect | Stored text with line numbers, for quoting |
 | `record_observation` | `reb observe` | observe | Site walk, time study or nameplate reading as direct observation |
 | `record_evidence` | `reb evidence` | record | One fact from a source. The quote is checked and the grade computed |
@@ -43,6 +43,23 @@ On failure a tool returns `{"error": "<code>", "message": "<remedy>"}`.
 | `check_consistency` | `reb consistency` | Do the parts fit together? |
 | `build_blueprint` | `reb blueprint build` | Full blueprint as JSON |
 | `render_blueprint` | `reb blueprint render --md --html --pdf` | 7-section report |
+
+## Files an agent may write and read
+
+- `out_path`, `md_path`, `html_path` and `pdf_path` are relative to the workspace and must stay inside it,
+  outside `.reb/` (`path_outside_workspace`). An existing file is kept (`file_exists`) unless
+  `overwrite=true`. The CLI writes wherever you tell it to.
+- With `REB_READ_ROOTS` set (folders separated like `PATH`), `ingest_source` and profiles given as a path
+  are read only from those folders (`path_not_allowed`). Without it, any readable file is accepted.
+- See [SECURITY.md](../SECURITY.md) for what this does not cover.
+
+## Encodings and sheets
+
+- `ingest_source(encoding=…)` / `reb ingest --encoding`: for CSV and text that is not UTF-8. REB recognizes
+  cp1254 (Turkish) and cp1256 (Arabic) when the letters settle it, records the encoding and a limitation,
+  and otherwise stops with `encoding_ambiguous`.
+- `analyze_event_log(sheet=…)` / `reb eventlog --sheet`: a workbook is ingested whole; the active sheet is
+  analysed unless you name another.
 
 ## Blueprint loop
 

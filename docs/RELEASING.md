@@ -67,7 +67,8 @@ Before you start:
 - The changes are merged into `main`, and the latest **ci** run on `main` is green.
 - `__version__` in `src/reb/__init__.py` is the version you want. It is written nowhere else in the
   package.
-- `CHANGELOG.md` has a section for that version.
+- `CHANGELOG.md` has a section for that version. Replace "(unreleased)" in its heading with the date of
+  the release, for example `## 0.2.0 (2027-01-15)`, and merge that into `main` first.
 
 Then:
 
@@ -76,7 +77,7 @@ Then:
    on publish. The target is `main`.
 3. The title is `REB 0.2.0`. Paste the changelog section as the description.
 4. Press **Publish release**. This starts the upload.
-5. Open **Actions → release**. When the **build** job is green, press **Review deployments**, select
+5. Open **Actions → release**. When the **build**, **test** and **check** jobs are green, press **Review deployments**, select
    `pypi` and approve.
 
 ## 7. Check it

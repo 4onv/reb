@@ -1,6 +1,6 @@
 # Starter issues
 
-Ten bounded tasks, checked against the code of version 0.2.0. Seven need no programming.
+Ten bounded tasks, checked against the code of version 0.2.0. Five need no programming.
 They are drafts for the maintainer to open as GitHub issues; before starting one, comment on
 its issue (or open one) so two people do not do the same work.
 
@@ -31,8 +31,10 @@ cut-off, reconciliations, who posts corrections, how late the figures are.
 
 **Programming:** none. **Difficulty:** medium. **Knowledge:** maintenance or production.
 
-**Why.** `factory-capacity` asks what a line can make, not how it is kept running. No profile
-asks about breakdowns, spare parts, planned maintenance or who can repair what.
+**Why.** `factory-capacity` asks what a line can make, not how it is kept running. The existing profiles
+only touch the subject: `sop-replication` names a maintenance log as a hint for the machine register, and
+`factory-capacity` names a downtime log as a hint for output. No question asks about breakdowns, spare
+parts, planned maintenance or who can repair what.
 
 **Files.** New `src/reb/profiles/maintenance.yaml`; one row in both README profile tables.
 
@@ -58,34 +60,41 @@ opening paragraphs, which say schools have no profile.
   and safeguarding.
 - No question asks for data about an individual pupil. The profile check passes.
 
-## 4. Say where the evidence is: `factory-capacity`
+## 4. Hide people's names in customer columns
 
-**Programming:** none. **Difficulty:** easy. **Knowledge:** production.
+**Programming:** a little Python. **Difficulty:** easy to medium. **Knowledge:** what the columns are called in
+the exports you use (Logo, Netsis, Mikro, a shop system, a clinic system…).
 
-**Why.** Hints tell the user which record answers a question. Four of the six questions have none:
-`ops.shifts`, `ops.utilities`, `quality.certs` and `supply.inputs`.
+**Why.** REB hides every value in columns such as "employee name" or "اسم الموظف". A column such as
+`customer_name` or "اسم العميل" is not on the list, because its values may be companies, whose names
+should stay readable. So a person's name in it is stored as written, unless the name recognizer
+happens to know it.
 
-**Files.** `src/reb/profiles/factory-capacity.yaml`.
-
-**Done when**
-- Each of the four has 2 to 4 hints naming real records (for example a kind of register or bill),
-  not general advice.
-- At least one hint per question can be obtained without relying on the factory's own word.
-- The pull request says, for each question, why these records and not others.
-
-## 5. Say where the evidence is: `hiring-system`
-
-**Programming:** none. **Difficulty:** easy. **Knowledge:** HR or recruitment.
-
-**Why.** Four of the five questions have no hints: `hire.selection`, `hire.onboarding`,
-`hire.pay` and `hire.retention`.
-
-**Files.** `src/reb/profiles/hiring-system.yaml`.
+**Files.** `_PRIVATE_COLUMNS` in `src/reb/providers/spreadsheet.py`; `tests/test_privacy.py`; the Privacy
+section of both READMEs if the behaviour they describe changes.
 
 **Done when**
-- Each of the four has 2 to 4 hints naming real records.
-- Hints for pay and retention use totals or anonymous lists where possible, not named employees.
-- The pull request gives the reason for each choice in a sentence.
+- The pull request proposes a rule for telling a person from a company in such a column (for example
+  company words such as Ltd, A.Ş. or شركة) and says what it does when unsure.
+- Tests use invented names in Arabic, Turkish and English, with at least two companies that stay readable.
+- Customer totals and process mining still work on the same file.
+
+## 5. Arabic wording for the facts REB writes itself
+
+**Programming:** a little Python. **Difficulty:** easy. **Knowledge:** good formal Arabic.
+
+**Why.** The annex of the Arabic report still has English sentences: the facts REB writes when it reads a
+file or runs an analysis ("Process discovered from 8 cases…", "5 sales invoices, 3 counterparties…") and
+their limitations. See the end of
+[the supplier check report](../../examples/supplier-check/report.ar.md).
+
+**Files.** `src/reb/application/report.py` (follow `_REASONS_AR` and `_reason`), `tests/test_sources.py`.
+
+**Done when**
+- The facts and limitations of tables, invoices, chats and process discovery appear in Arabic in the
+  Arabic report, with the same numbers. The English report does not change.
+- A test fails if one of these sentences reaches the Arabic report in English.
+- Text written by the analyst is left as it is.
 
 ## 6. Arabic version of the legal and ethical guide
 
@@ -124,11 +133,11 @@ and general use. It has none for building materials.
 **Programming:** none for the sentences; a little Python for the count. **Difficulty:** medium.
 **Knowledge:** Arabic, Turkish or Gulf/Sudanese naming habits.
 
-**Why.** Names are found with a list and a few rules (`GIVEN_NAMES` in `guardrails.py`). Nobody has
+**Why.** Names are found with a list and a few rules (`GIVEN_NAMES` in `privacy.py`). Nobody has
 measured how many are missed. Names standing alone, and family names whose first name is not in
 the list, are known misses.
 
-**Files.** a new `tests/data/names.csv`, `tests/test_engine.py`, `src/reb/domain/guardrails.py`.
+**Files.** a new `tests/data/names.csv`, `tests/test_privacy.py`, `src/reb/domain/privacy.py`.
 
 **Done when**
 - At least 100 **invented** sentences, in at least two languages, mark every name they contain.

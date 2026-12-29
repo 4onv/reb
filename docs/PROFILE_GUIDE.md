@@ -17,6 +17,18 @@ programming.
 4. Propose it as described in [CONTRIBUTING.md](../CONTRIBUTING.md). A check runs on your
    file and names the question to fix if something is wrong.
 
+**Colons and quotation marks.** A colon followed by a space (`: `) breaks the file. This holds for every
+text field: `name`, `name_ar`, `description`, `question`, `question_ar` and each hint. If your text contains
+one, put the whole text in double quotes:
+
+```yaml
+question: "Month end: who closes the books?"
+question_ar: "نهاية الشهر: من يقفل الدفاتر؟"
+```
+
+Text that begins with `[`, `{`, `*`, `&`, `#`, `@`, `%`, `!` or a quotation mark needs them too. Inside double quotes,
+use single quotation marks.
+
 Six to fifteen questions is a good size. Leave out questions that apply to every
 organization; ask the ones that only someone from the trade would think of.
 
@@ -43,7 +55,7 @@ use `[self, engaged]`.
 | `question` | yes | One English question ending in `?` |
 | `question_ar` | yes | The same question in Arabic, ending in `؟` |
 | `required_grade` | yes | `A`, `B`, `C`, `D` or `E` (below) |
-| `hints` | no, but valuable | Where the evidence usually is. Plain text; put quotes around a hint that contains `: ` or a comma |
+| `hints` | no, but valuable | Where the evidence usually is. Plain text; put double quotes around a hint that contains `: ` or a comma |
 | `obligation` | no | `true` if this must be written down and tested before someone else could run the business from it |
 | `cases` | with `obligation: true` | The situations the answer must cover (below) |
 

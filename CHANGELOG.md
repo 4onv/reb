@@ -3,9 +3,9 @@
 Versions follow [Semantic Versioning](https://semver.org/). While the version starts
 with `0.`, a minor release may change commands or the ledger format.
 
-## 0.2.0: first published release
+## 0.2.0 (unreleased)
 
-Nothing was published before this version. The code called "v0.1" existed only in the
+This will be the first published version. The code called "v0.1" existed only in the
 repository, without a tag, so everything below is new to anyone installing from PyPI.
 
 ### Evidence engine (v0.1 in the repository)
@@ -37,6 +37,28 @@ repository, without a tag, so everything below is new to anyone installing from 
 - Names are looked for in all text, and tokens are salted per engagement.
 - The crawler refuses private and loopback addresses.
 - New `ngo-funder` profile.
+
+### Changed after a pre-release review
+- **Privacy.** Phones and ids that were stored as written are now replaced: after a comma in a
+  CSV, with Arabic digits, with 00 or no prefix, in groups, brackets or dots; Saudi, Emirati,
+  Egyptian and Sudanese ids; IBANs in lower case or with dashes. Names in titles, notes, file names
+  and crawled pages are covered. Ingesting a file again with `--name` cleans what is already stored.
+- `.reb/` and the pseudonym map can be opened by their owner only, in existing workspaces too.
+- **Chats.** Exports with two messages, or whose messages start late in the file, are recognized
+  and need a consent reference like any other chat.
+- **Files.** CSV and text in Turkish or Arabic Windows encodings are recognized, or `--encoding` is
+  asked for. All sheets of a workbook are read. Word and Excel files that expand to more than
+  100 MB, or 5 million cells, are refused.
+- **Crawler.** The address actually connected to is checked, for robots.txt too; NAT64 and 6to4
+  addresses are refused; an HTTP proxy is used only with `REB_ALLOW_PROXY=1`.
+- **MCP.** Reports are written only inside the workspace, and replace an existing file only with
+  `overwrite=true`. `REB_READ_ROOTS` can limit which files may be ingested.
+- **Reports** list every ingested source, and the Arabic report explains obligations in Arabic.
+- Digits inside a pseudonym no longer lower a grade, and quotes stay valid when a longer or shorter
+  form of a name is learned later.
+- Words such as كريم, job titles and place names are no longer taken for people.
+- Errors in a profile name the question and the field.
+- New example: `examples/supplier-check`.
 
 ### Fixed
 - Names are found whatever word comes before them. Before, `Contact Ahmed Hassan` and

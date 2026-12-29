@@ -25,7 +25,8 @@ runs. Pick one:
 4. Press **Commit changes**, then **Create pull request**. Say in one or two sentences what
    your experience with this work is.
 5. A check runs on the file. For a first contribution the maintainer has to start it. If it
-   fails, its message names the question to fix; you can also just ask in the pull request.
+   fails, press **Details** next to the check marked ✗ (or open the **Checks** tab) and look for your
+   file's name: the message names the question and field to fix. You can also just ask in the pull request.
 
 A profile is reviewed for clear questions, realistic evidence and no overlap with an
 existing profile. Expect questions about your reasons.
@@ -44,9 +45,10 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,mcp,excel,pdf]"
 pytest -q tests audit/tests
 REB=reb examples/furniture-workshop/run.sh
+REB=reb examples/supplier-check/run.sh
 ```
 
-The last command rewrites the example's reports with today's date. Do not commit that change
+The last two commands rewrite the examples' reports with today's date. Do not commit that change
 unless the content changed too.
 
 Rules of the codebase:

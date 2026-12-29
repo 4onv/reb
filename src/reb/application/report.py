@@ -9,6 +9,7 @@ Rules carried from the ledger:
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 from ..domain.grading import GRADE_ORDER, best
@@ -81,6 +82,9 @@ L = {
             "non_transferable": "non-transferable (relationships, timing, founder, history)",
         },
         "obligations": "Reconstruction obligations",
+        "obligation_status": {"ready": "ready", "open": "open", "failed": "failed", "unknown": "unknown"},
+        "sources": "Sources ingested",
+        "facts": "{n} fact(s) recorded",
         "annex": "Evidence annex",
         "source": "Source",
         "custody": "custody",
@@ -152,6 +156,9 @@ L = {
             "non_transferable": "غير قابل للنقل (علاقات، توقيت، المؤسس، تاريخ)",
         },
         "obligations": "التزامات إعادة البناء",
+        "obligation_status": {"ready": "جاهز", "open": "مفتوح", "failed": "فشل", "unknown": "مجهول"},
+        "sources": "المصادر المُدخلة",
+        "facts": "الوقائع المسجّلة: {n}",
         "annex": "ملحق الأدلة",
         "source": "المصدر",
         "custody": "الحيازة",
@@ -174,6 +181,40 @@ LAYER_AR = {
     "regulation": "التراخيص والوضع القانوني",
     "culture": "الثقافة والمعرفة الضمنية",
 }
+
+
+# The engine explains obligations in English; the Arabic report says the same in Arabic.
+_REASONS_AR = [
+    (r"no evidence recorded for this item", "لا دليل مسجّلاً لهذا البند"),
+    (r"verifier '(.+)' failed", r"فشل التحقق من نوع \1"),
+    (r"missing owner \(accountable role\)", "ينقصه مالك (دور مسؤول)"),
+    (r"missing case evidence: (.+)", r"تنقصه أدلة الحالات: \1"),
+    (r"case evidence below grade (\w): (.+)", r"أدلة حالات أقل من الدرجة \1: \2"),
+    (r"the same evidence is cited for different cases: (.+)", r"الدليل نفسه مستشهد به لحالات مختلفة: \1"),
+    (r"missing passing verifier", "ينقصه تحقق ناجح"),
+    (r"verifier result not recorded: .+", "نتيجة التحقق غير مسجّلة: سجّلها بالأمر reb verify"),
+    (r"verifier '(.+)' is too weak for evidence of authority '(.+)'", r"التحقق من نوع \1 أضعف من أدلة بسلطة \2"),
+    (r"verifier cites no evidence independent of the case evidence \(circular\)",
+     "التحقق لا يستند إلى دليل مستقل عن أدلة الحالات (دائري)"),
+    (r"contradicted claims on this item", "في هذا البند ادعاءات متعارضة"),
+    (r"claims on this item are disputed by weak evidence; resolve the dispute",
+     "في هذا البند ادعاءات معترَض عليها بدليل ضعيف، ويلزم حسمها"),
+    (r"open unknowns on this item, or blocking/contradicted on its layer: (.+)",
+     r"مجهولات مفتوحة في هذا البند، أو حاجبة أو متعارضة في طبقته: \1"),
+]
+
+
+_CASES_AR = {"happy_path": "يوم عادي", "exception_rework": "خطأ وإعادة عمل", "peak_load": "وقت الذروة",
+             "staff_absence": "غياب الشخص الأساسي", "supplier_failure": "مورد لم يسلّم"}
+
+
+def _reason(text: str, lang: str) -> str:
+    if lang == "ar":
+        for pattern, arabic in _REASONS_AR:
+            if re.fullmatch(pattern, text):
+                text = re.sub(pattern, arabic, text)
+                return re.sub("|".join(_CASES_AR), lambda m: _CASES_AR[m.group()], text)
+    return text
 
 
 def _layer(name: str, lang: str) -> str:
@@ -322,11 +363,21 @@ def render_report(ledger: Ledger, *, language: str | None = None, profile: str |
             obl = None
         if obl and obl["obligations"]:
             w(f"## {t['obligations']}\n")
-            w(f"**{obl['overall']}** · {obl['summary']}\n")
+            status = t["obligation_status"]
+            separator = "، " if lang == "ar" else ", "
+            w(f"**{status[obl['overall']]}** · {separator.join(f'{status[k]}: {n}' for k, n in obl['summary'].items())}\n")
             for o in obl["obligations"]:
-                reasons = "; ".join(o["reasons"]) if o["reasons"] else ""
-                w(f"- `{o['item']}` — **{o['status']}**{(' — ' + reasons) if reasons else ''}")
+                reasons = ("؛ " if lang == "ar" else "; ").join(_reason(r, lang) for r in o["reasons"])
+                w(f"- `{o['item']}` — **{status[o['status']]}**{(' — ' + reasons) if reasons else ''}")
             w("")
+
+    w(f"## {t['sources']}\n")
+    if not ledger.data.sources:
+        w(t["none"])
+    for src in ledger.data.sources.values():
+        count = sum(1 for e in live.values() if e.source_id == src.id)
+        w(f"- `{src.id}` {src.title} — {src.kind.value} · {t['custody']}: {src.custody.value} · {t['facts'].format(n=count)}")
+    w("")
 
     w(f"## {t['annex']}\n")
     cited = {e for c in claims for e in (*c.evidence_ids, *c.contradicting_evidence_ids)}

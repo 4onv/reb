@@ -268,3 +268,11 @@ def test_crawler_refuses_private_addresses(url, monkeypatch):
     with pytest.raises(RebError) as err:
         web.crawl(url, max_pages=1, delay=0)
     assert err.value.code == "private_host"
+
+
+def test_mermaid_is_pinned_with_an_integrity_hash(ledger):
+    from reb.application.blueprint_render import MERMAID_SRI, MERMAID_VERSION, render_html
+
+    page = render_html(bpmod.build_blueprint(ledger), "en")
+    assert f"mermaid@{MERMAID_VERSION}/dist/mermaid.min.js' integrity='{MERMAID_SRI}' crossorigin='anonymous'" in page
+    assert tuple(map(int, MERMAID_VERSION.split("."))) >= (10, 9, 8) and MERMAID_SRI.startswith("sha384-")

@@ -6,7 +6,7 @@
 - **وضع التحليل:** self
 - **أساس التفويض:** owner (synthetic example)
 - **ملف التشغيل:** sop-replication
-- **تاريخ الإصدار:** 2026-10-16
+- **تاريخ الإصدار:** 2026-12-29
 
 > يعرض هذا الملف ما تُظهره الأدلة المسجّلة، مع درجة لكل نتيجة. وهو ليس تدقيقاً ولا تقييماً ولا استشارة قانونية ولا ضماناً. كل ما لم يُغطَّ أدناه مجهول، وليس غير موجود.
 
@@ -95,17 +95,33 @@
 
 ## التزامات إعادة البناء
 
-**open** · {'open': 3, 'unknown': 6}
+**مفتوح** · مفتوح: 3، مجهول: 6
 
-- `ops.core-process` — **open** — missing owner (accountable role); missing case evidence: happy_path, exception_rework, peak_load, staff_absence, supplier_failure; missing passing verifier; open unknowns on this item, or blocking/contradicted on its layer: unk_0b07fd610764
-- `ops.bottleneck` — **open** — case evidence below grade B: happy_path, peak_load; open unknowns on this item, or blocking/contradicted on its layer: unk_0b07fd610764
-- `equip.register` — **unknown** — no evidence recorded for this item
-- `people.roles` — **unknown** — no evidence recorded for this item
-- `people.hiring` — **unknown** — no evidence recorded for this item
-- `supply.suppliers` — **unknown** — no evidence recorded for this item
-- `econ.unit-cost` — **unknown** — no evidence recorded for this item
-- `systems.map` — **unknown** — no evidence recorded for this item
-- `culture.tacit` — **open** — missing owner (accountable role); missing case evidence: staff_absence; missing passing verifier
+- `ops.core-process` — **مفتوح** — ينقصه مالك (دور مسؤول)؛ تنقصه أدلة الحالات: يوم عادي, خطأ وإعادة عمل, وقت الذروة, غياب الشخص الأساسي, مورد لم يسلّم؛ ينقصه تحقق ناجح؛ مجهولات مفتوحة في هذا البند، أو حاجبة أو متعارضة في طبقته: unk_0b07fd610764
+- `ops.bottleneck` — **مفتوح** — أدلة حالات أقل من الدرجة B: يوم عادي, وقت الذروة؛ مجهولات مفتوحة في هذا البند، أو حاجبة أو متعارضة في طبقته: unk_0b07fd610764
+- `equip.register` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `people.roles` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `people.hiring` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `supply.suppliers` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `econ.unit-cost` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `systems.map` — **مجهول** — لا دليل مسجّلاً لهذا البند
+- `culture.tacit` — **مفتوح** — ينقصه مالك (دور مسؤول)؛ تنقصه أدلة الحالات: غياب الشخص الأساسي؛ ينقصه تحقق ناجح
+
+## المصادر المُدخلة
+
+- `src_739d581179a4` WhatsApp Chat - Siparisler.txt — chat_export · الحيازة: subject_held · الوقائع المسجّلة: 3
+- `src_d4ec4f8e3faa` orders.csv — system_export · الحيازة: subject_held · الوقائع المسجّلة: 3
+- `src_fdee983f131a` sop.md — document · الحيازة: subject_held · الوقائع المسجّلة: 2
+- `src_ab2d039c9e73` interview-usta.txt — interview · الحيازة: captured_live · الوقائع المسجّلة: 4
+- `src_12553122ab17` invoice-001.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 2
+- `src_7460d87c2df0` invoice-002.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_e4566d262821` invoice-003.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_50f907cfa9cc` invoice-004.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_04e3adad1057` invoice-005.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_e5b5c3f72d7e` invoice-006.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_982f6805d9ab` invoice-007.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_22129ab57f50` invoice-008.xml — einvoice · الحيازة: subject_held · الوقائع المسجّلة: 1
+- `src_da1fb73f24d0` Site walk 2026-10-10 — observation · الحيازة: captured_live · الوقائع المسجّلة: 2
 
 ## ملحق الأدلة
 

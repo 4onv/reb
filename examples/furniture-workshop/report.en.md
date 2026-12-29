@@ -4,7 +4,7 @@
 - **Mode:** self
 - **Authorization basis:** owner (synthetic example)
 - **Profile:** sop-replication
-- **Generated:** 2026-10-16
+- **Generated:** 2026-12-29
 
 > This file states what the recorded evidence shows, with a grade for each finding. It is not an audit, a valuation, legal advice or a warranty. Anything not covered below is unknown, not absent.
 
@@ -93,7 +93,7 @@
 
 ## Reconstruction obligations
 
-**open** · {'open': 3, 'unknown': 6}
+**open** · open: 3, unknown: 6
 
 - `ops.core-process` — **open** — missing owner (accountable role); missing case evidence: happy_path, exception_rework, peak_load, staff_absence, supplier_failure; missing passing verifier; open unknowns on this item, or blocking/contradicted on its layer: unk_0b07fd610764
 - `ops.bottleneck` — **open** — case evidence below grade B: happy_path, peak_load; open unknowns on this item, or blocking/contradicted on its layer: unk_0b07fd610764
@@ -104,6 +104,22 @@
 - `econ.unit-cost` — **unknown** — no evidence recorded for this item
 - `systems.map` — **unknown** — no evidence recorded for this item
 - `culture.tacit` — **open** — missing owner (accountable role); missing case evidence: staff_absence; missing passing verifier
+
+## Sources ingested
+
+- `src_739d581179a4` WhatsApp Chat - Siparisler.txt — chat_export · custody: subject_held · 3 fact(s) recorded
+- `src_d4ec4f8e3faa` orders.csv — system_export · custody: subject_held · 3 fact(s) recorded
+- `src_fdee983f131a` sop.md — document · custody: subject_held · 2 fact(s) recorded
+- `src_ab2d039c9e73` interview-usta.txt — interview · custody: captured_live · 4 fact(s) recorded
+- `src_12553122ab17` invoice-001.xml — einvoice · custody: subject_held · 2 fact(s) recorded
+- `src_7460d87c2df0` invoice-002.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_e4566d262821` invoice-003.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_50f907cfa9cc` invoice-004.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_04e3adad1057` invoice-005.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_e5b5c3f72d7e` invoice-006.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_982f6805d9ab` invoice-007.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_22129ab57f50` invoice-008.xml — einvoice · custody: subject_held · 1 fact(s) recorded
+- `src_da1fb73f24d0` Site walk 2026-10-10 — observation · custody: captured_live · 2 fact(s) recorded
 
 ## Evidence annex
 

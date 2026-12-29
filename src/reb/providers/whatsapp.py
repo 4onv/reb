@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..timeparse import infer_dayfirst, parse_timestamp
-from . import Extraction, FactDraft
+from . import Extraction, FactDraft, textfile
 
 _INVISIBLE = re.compile(r"[‎‏‪-‮﻿]")
 _TS = r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}[,،]?\s\d{1,2}:\d{2}(?::\d{2})?(?:[\s ]?(?:[AaPp]\.?\s?[Mm]\.?|ص|م))?"
@@ -41,9 +41,29 @@ def _matches(text: str) -> list[tuple[int, re.Match[str] | None, str]]:
     return out
 
 
-def looks_like_chat(text: str) -> bool:
-    head = [m for _, m, _ in _matches("\n".join(text.splitlines()[:30]))]
-    return sum(1 for m in head if m) >= 3
+# "2026-10-16 09:15 - ERROR: disk full" is a program's log, not a message.
+_LOG_LEVEL = re.compile(r"(?:TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|CRITICAL|FATAL)$", re.IGNORECASE)
+_TIMESTAMPED = re.compile(rf"^(?:\[{_TS}\]\s|{_TS}\s[-–]\s)")
+
+
+def looks_like_chat(text: str, filename: str = "") -> bool:
+    """Two messages anywhere make a chat: it then needs consent and its senders are hidden,
+    so a dated list written like messages is treated as one too. A single message counts
+    when it opens the file in the iPhone format, when another line carries a timestamp
+    (WhatsApp's own notices), or when the file is named as an export; one dated line inside
+    a memo does not."""
+    messages, stamped, first = 0, 0, None
+    for index, (_, match, line) in enumerate(_matches(text)):
+        stamped += bool(_TIMESTAMPED.match(line))
+        if match and not _LOG_LEVEL.match(match.group("sender").strip()) and (
+            parse_timestamp(match.group("ts")) or parse_timestamp(match.group("ts"), dayfirst=False)
+        ):
+            messages += 1
+            if messages == 2:
+                return True
+            first = (index, match.re is _IOS)
+    named = re.search(r"whats\s?app|واتس", filename, re.IGNORECASE)
+    return messages == 1 and (first == (0, True) or stamped >= 2 or bool(named))
 
 
 def parse_text(text: str) -> list[Message]:
@@ -59,8 +79,14 @@ def parse_text(text: str) -> list[Message]:
     return messages
 
 
-def extract(path: Path) -> Extraction:
-    text = path.read_text(encoding="utf-8", errors="replace")
+def _contact_in_filename(stem: str) -> str | None:
+    m = re.match(r"WhatsApp Chat (?:with|-) (.+)$|(.+) ile WhatsApp Sohbeti$|.*واتس.* مع (.+)$", stem, re.IGNORECASE)
+    return next((g.strip() for g in m.groups() if g), None) if m else None
+
+
+def extract(path: Path, encoding: str | None = None) -> Extraction:
+    file = textfile.read(path, encoding)
+    text = file.text
     messages = parse_text(text)
     senders = Counter(m.sender for m in messages)
     _, ambiguous = infer_dayfirst(
@@ -69,6 +95,7 @@ def extract(path: Path) -> Extraction:
     limitations = [
         "A chat export covers one chat only; deleted messages, calls and other chats are absent.",
         "Message timestamps are records; message content is testimony.",
+        *file.limitations,
     ]
     if ambiguous:
         limitations.append("Date order (day/month) could not be determined from the data; day-first was assumed.")
@@ -77,7 +104,7 @@ def extract(path: Path) -> Extraction:
             "No messages recognized: unsupported export format. Text was not stored because "
             "sender names could not be pseudonymized."
         )
-        return Extraction(provider="whatsapp", text=None, limitations=limitations)
+        return Extraction(provider="whatsapp", text=None, encoding=file.encoding, limitations=limitations)
     start, end = messages[0].timestamp, messages[-1].timestamp
     facts = [
         FactDraft(
@@ -96,4 +123,8 @@ def extract(path: Path) -> Extraction:
             limitations=limitations,
         )
     ]
-    return Extraction(provider="whatsapp", text=text, facts=facts, names=list(senders), limitations=limitations)
+    names = list(senders)
+    if len(senders) <= 2 and (contact := _contact_in_filename(path.stem)):
+        names.append(contact)  # a private chat is named after a person, who may never have written
+    return Extraction(provider="whatsapp", text=text, facts=facts, names=names, encoding=file.encoding,
+                      limitations=limitations)

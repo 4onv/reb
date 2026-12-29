@@ -25,6 +25,7 @@ from .models import (
     Source,
     SourceKind,
 )
+from .privacy import TOKEN_RE
 
 GRADE_ORDER = [Grade.A, Grade.B, Grade.C, Grade.D, Grade.E]
 
@@ -101,7 +102,7 @@ _STOP = {"the", "and", "for", "are", "was", "were", "with", "that", "this", "fro
 def _numbers(text: str, *, parts: bool = False) -> set[str]:
     """Numbers with thousands separators removed. With parts, each separator-delimited
     piece counts too (a CSV row '1,100' may hold the numbers 1 and 100)."""
-    found = re.findall(r"\d[\d.,]*\d|\d", text)
+    found = re.findall(r"\d[\d.,]*\d|\d", TOKEN_RE.sub(" ", text))  # digits of a pseudonym are not data
     out = {re.sub(r"[.,]", "", n) for n in found}
     if parts:
         out |= {p for n in found for p in re.split(r"[.,]", n) if p}
@@ -121,6 +122,9 @@ def fact_beyond_quote(fact: str, quote: str) -> tuple[Grade, str] | None:
         return Grade.D, f"fact states numbers not in its quote ({', '.join(sorted(missing))}); record the inference separately"
     if _script(fact) != _script(quote):
         return None  # a translation into another script cannot be compared word by word
+    if set(TOKEN_RE.findall(fact)) & set(TOKEN_RE.findall(quote)):
+        return None  # both are about the same person or number
+    fact, quote = TOKEN_RE.sub(" ", fact), TOKEN_RE.sub(" ", quote)
     words = {w for w in re.findall(r"\w{2,}", fact.casefold()) if w not in _STOP}
     if len(words) < 3:
         return None

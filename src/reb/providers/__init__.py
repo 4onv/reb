@@ -7,6 +7,7 @@ Heavy dependencies (PDF, OCR, Excel, audio) are optional extras.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,10 @@ class Extraction:
     rows: list[dict[str, Any]] | None = None  # tabular payload for analyses
     names: list[str] = field(default_factory=list)  # person names to pseudonymize
     limitations: list[str] = field(default_factory=list)
+    encoding: str | None = None  # how the text was decoded
+    business_numbers: set[str] = field(default_factory=set)  # look like an id, but are an order no or amount
+    # The text again, with phones and ids that only their column gives away replaced by token(kind, value)
+    tokenized_text: Callable[[Callable[[str, str], str]], str] | None = None
 
 
 EXTENSION_KINDS: dict[str, SourceKind] = {
@@ -68,9 +73,11 @@ def detect_kind(path: Path) -> SourceKind:
     if path.suffix.lower() not in BINARY_SUFFIXES:
         from .whatsapp import looks_like_chat
 
-        with path.open("rb") as handle:
-            raw = handle.read(16000)
-        if b"\x00" not in raw and looks_like_chat(raw.decode("utf-8", errors="replace")):
+        raw = path.read_bytes()
+        encoding = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+        if (encoding == "utf-16" or b"\x00" not in raw[:16000]) and looks_like_chat(
+            raw.decode(encoding, errors="replace"), path.name
+        ):
             return SourceKind.CHAT_EXPORT
     return EXTENSION_KINDS.get(path.suffix.lower(), SourceKind.OTHER)
 
@@ -103,14 +110,15 @@ def default_authority(kind: SourceKind, custody: Custody) -> Authority:
 def extract(path: Path, kind: SourceKind, **options: Any) -> Extraction:
     from . import audio, documents, efatura, spreadsheet, whatsapp
 
+    encoding = options.get("encoding")
     if kind == SourceKind.CHAT_EXPORT:
-        return whatsapp.extract(path)
+        return whatsapp.extract(path, encoding)
     if kind == SourceKind.EINVOICE:
         return efatura.extract(path)
     if kind in (SourceKind.SPREADSHEET, SourceKind.SYSTEM_EXPORT, SourceKind.EVENT_LOG):
-        return spreadsheet.extract(path)
+        return spreadsheet.extract(path, encoding)
     if kind == SourceKind.INTERVIEW and path.suffix.lower() not in (".txt", ".md"):
         return audio.extract(path, language=options.get("language"))
     if kind == SourceKind.IMAGE:
         return documents.extract_image(path, language=options.get("language"))
-    return documents.extract(path)
+    return documents.extract(path, encoding)

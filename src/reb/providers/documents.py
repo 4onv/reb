@@ -4,28 +4,34 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-from . import Extraction, FactDraft
+from ..domain.errors import RebError
+from . import Extraction, FactDraft, limits, textfile
 
 
-def extract(path: Path) -> Extraction:
+def extract(path: Path, encoding: str | None = None) -> Extraction:
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return _pdf(path)
     if suffix == ".docx":
         return _docx(path)
-    text = path.read_text(encoding="utf-8", errors="replace")
+    file = textfile.read(path, encoding)
+    text = file.text
     lines = text.count("\n") + 1
     return Extraction(
         provider="documents",
         text=text,
+        encoding=file.encoding,
+        limitations=file.limitations,
         facts=[
             FactDraft(
                 fact=f"Text document with {lines} lines and {len(text)} characters.",
                 operation="inventory_document",
                 normalized={"lines": lines, "characters": len(text)},
+                limitations=file.limitations,
             )
         ],
     )
@@ -64,10 +70,18 @@ def _pdf(path: Path) -> Extraction:
 
 
 def _docx(path: Path) -> Extraction:
-    with zipfile.ZipFile(path) as zf:
-        xml = zf.read("word/document.xml").decode("utf-8", errors="replace")
-    paragraphs = re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S)
-    lines = ["".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", p, flags=re.S)) for p in paragraphs]
+    limits.check_archive(path, "Word document")
+    try:
+        with zipfile.ZipFile(path) as zf:
+            root = ET.fromstring(zf.read("word/document.xml"))
+    except (KeyError, ET.ParseError, zipfile.BadZipFile) as exc:
+        raise RebError("unreadable_file", f"{path.name} is not a readable Word document: {exc}.") from None
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    breaks = {w + "tab": "\t", w + "br": "\n"}
+    lines = [
+        "".join((el.text or "") if el.tag == w + "t" else breaks.get(el.tag, "") for run in p.iter(w + "r") for el in run)
+        for p in root.iter(w + "p")
+    ]
     text = "\n".join(line for line in lines if line.strip())
     return Extraction(
         provider="documents",

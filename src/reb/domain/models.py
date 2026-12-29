@@ -180,6 +180,7 @@ class Source(BaseModel):
     independent_channel: bool = False  # third-party contact found without the subject's help
     captured_at: str = Field(default_factory=utc_now)
     text_path: str | None = None  # cached extracted text (inside the workspace)
+    encoding: str | None = None  # text encoding used to read the file, when it had to be chosen
     notes: str | None = None
 
 
@@ -409,6 +410,9 @@ class LedgerData(BaseModel):
     design: dict[str, DesignItem] = Field(default_factory=dict)
     equipment: dict[str, EquipmentItem] = Field(default_factory=dict)
     archetype: str | None = None
+    # Numbers that look like a personal id but are an order no, amount or company tax id,
+    # as their column or field says. They are not pseudonymized.
+    business_numbers: list[str] = Field(default_factory=list)
 
 
 Claim.model_rebuild()

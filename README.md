@@ -38,7 +38,7 @@ inferences into facts.
 The hard part of analysing a business is not producing a convincing story.
 Consultants and language models do that too easily. A plausible but invented
 process map reads perfectly well, while invented code at least fails to run.
-REB is built to make such gaps visible. It cannot prevent every error:
+REB is built to show where a story has no evidence behind it. It cannot prevent every error:
 
 - **Every claim is tied to evidence** with a grade (A–E). The grade is computed from the origin and authority you declare for each source; REB cannot check those declarations.
 - **Missing coverage is unknown, not absent.** Gaps become explicit Unknowns with the cheapest probe that would close them.

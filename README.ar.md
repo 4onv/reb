@@ -60,17 +60,15 @@ REB يطبّق انضباطاً مشابهاً على المنشآت:
 
 يحتاج REB إلى Python 3.11 أو أحدث. وهو مُختبر على Linux، ولم يُختبر على Windows (استخدم WSL هناك).
 
-من المصدر، وهذا يعمل اليوم:
-
 ```bash
 python3 -m venv reb-env && source reb-env/bin/activate
-pip install "reb-agents[mcp,excel,pdf] @ git+https://github.com/samimeseik/reb"
+pip install "reb-agents[mcp,excel,pdf]"
 ```
 
-من PyPI، بعد نشر الإصدار 0.2.0 (وقبل ذلك سيرد pip بعبارة "No matching distribution"):
+أو أحدث نسخة من GitHub:
 
 ```bash
-pip install "reb-agents[mcp,excel,pdf]"
+pip install "reb-agents[mcp,excel,pdf] @ git+https://github.com/samimeseik/reb"
 ```
 
 اسم الحزمة **`reb-agents`**. لا تكتب `pip install reb`، فتلك حزمة أخرى لا علاقة لها بهذا المشروع.

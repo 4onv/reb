@@ -67,17 +67,15 @@ have to defend, a record helps.
 
 REB needs Python 3.11 or newer. It is tested on Linux; Windows is untested (use WSL there).
 
-From source, which works today:
-
 ```bash
 python3 -m venv reb-env && source reb-env/bin/activate
-pip install "reb-agents[mcp,excel,pdf] @ git+https://github.com/samimeseik/reb"
+pip install "reb-agents[mcp,excel,pdf]"
 ```
 
-From PyPI, once version 0.2.0 is published (until then pip answers "No matching distribution"):
+Or the newest code from GitHub:
 
 ```bash
-pip install "reb-agents[mcp,excel,pdf]"
+pip install "reb-agents[mcp,excel,pdf] @ git+https://github.com/samimeseik/reb"
 ```
 
 The package is called **`reb-agents`**. Do not run `pip install reb`: that is an

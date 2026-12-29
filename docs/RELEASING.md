@@ -93,8 +93,6 @@ Then:
 
    It should print `reb 0.2.0`. A new release can take a few minutes to appear.
 3. Run the "First run" block from the README.
-4. After the first release, shorten the install section in `README.md` and `README.ar.md`: PyPI
-   first, and without the "once version 0.2.0 is published" note.
 
 ## 8. If something goes wrong
 

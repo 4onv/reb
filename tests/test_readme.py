@@ -15,21 +15,35 @@ READMES = ["README.md", "README.ar.md"]
 REPO_URL = re.compile(r"https://github\.com/samimeseik/reb/(?:blob|tree)/main/([^)#\s]+)")
 
 
-@pytest.mark.parametrize("name", READMES)
-def test_first_run_block_works_as_written(name, tmp_path):
+def run_block(name, marker, tmp_path):
+    """Run the block after `<!-- marker: … -->` in an empty folder, exactly as printed."""
     reb = Path(sys.executable).parent / "reb"
     if not shutil.which("bash") or not reb.exists():
         pytest.skip("needs bash and an installed reb command")
     text = (ROOT / name).read_text(encoding="utf-8")
-    block = re.search(r"<!-- first-run:.*?-->\n```bash\n(.*?)```", text, re.S).group(1)
+    block = re.search(rf"<!-- {marker}:.*?-->\n```bash\n(.*?)```", text, re.S).group(1)
     env = {**os.environ, "PATH": f"{reb.parent}{os.pathsep}{os.environ['PATH']}"}
     done = subprocess.run(["bash", "-euc", block], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("name", READMES)
+def test_first_run_block_works_as_written(name, tmp_path):
+    run_block(name, "first-run", tmp_path)
     report = (tmp_path / "first-run" / "report.md").read_text(encoding="utf-8")
     assert "**[C]**" in report
     # One item below the required grade, the other ten not covered, as the text says.
     below, missing = ("below required grade", "not covered") if name == "README.md" else ("أقل من الدرجة المطلوبة", "غير مغطّى")
     assert report.count(f"| {below} |") == 1 and report.count(f"| {missing} |") == 10
+
+
+@pytest.mark.parametrize("name", READMES)
+def test_walkthrough_ends_in_a_report_with_findings(name, tmp_path):
+    run_block(name, "walkthrough", tmp_path)
+    report = (tmp_path / "my-workshop" / "report.md").read_text(encoding="utf-8")
+    findings = report.split("## Findings" if name == "README.md" else "## النتائج")[1].split("\n## ")[0]
+    assert findings.count("**[C]**") == findings.count("**[D]**") == 1 and "14" in findings
+    assert not [n for n in ("Layla", "Samer", "ليلى", "سامر") if n in report]
 
 
 @pytest.mark.parametrize("name", READMES)

@@ -12,13 +12,21 @@
 
 ---
 
-REB is a sibling of [REA — Reverse Engineer Anything](https://github.com/morluto/rea),
-which reverse-engineers software. REB applies the same discipline to
+REB is an independent project inspired by [REA — Reverse Engineer Anything](https://github.com/morluto/rea),
+which reverse-engineers software. REB applies a similar discipline to
 organizations: processes, machines, hiring, suppliers, systems, unit economics
 and the know-how that lives only in people's heads. Its checklists (profiles)
 are written for **companies, factories and workshops**, with a first profile for
 **non-profits**. One of them, `sop-replication`, has a full worked example in this
-repository (with invented data). Ministries, agencies, clubs and schools have
+repository (with invented data).
+
+**The main use case:** checking a partner before you commit, with its consent. In the
+[supplier check example](https://github.com/samimeseik/reb/tree/main/examples/supplier-check) an
+Arabic-speaking buyer compares what a Turkish supplier says with its own order list and
+e-invoices, and gets a report in [Arabic](https://github.com/samimeseik/reb/blob/main/examples/supplier-check/report.ar.md)
+or [English](https://github.com/samimeseik/reb/blob/main/examples/supplier-check/report.en.md) (invented data).
+
+Ministries, agencies, clubs and schools have
 blueprint archetypes but no profile yet.
 
 Give it whatever is available — a website, a name, social accounts, documents,
@@ -30,9 +38,9 @@ inferences into facts.
 The hard part of analysing a business is not producing a convincing story.
 Consultants and language models do that too easily. A plausible but invented
 process map reads perfectly well, while invented code at least fails to run.
-REB exists to stop that:
+REB is built to make such gaps visible. It cannot prevent every error:
 
-- **Every claim is tied to evidence** with a computed grade (A–E). You do not get to choose the grade.
+- **Every claim is tied to evidence** with a grade (A–E). The grade is computed from the origin and authority you declare for each source; REB cannot check those declarations.
 - **Missing coverage is unknown, not absent.** Gaps become explicit Unknowns with the cheapest probe that would close them.
 - **What people say is kept apart from what records show** (*stated vs enacted*). Gaps between the two are recorded as contradictions instead of being averaged away.
 - **Quotes are checked.** Evidence that quotes a source must match the source text verbatim, and a fact that states numbers or claims its quote does not contain is graded down.
@@ -40,6 +48,20 @@ REB exists to stop that:
 - **Personal data is pseudonymized, not anonymized.** Phones, e-mails, ids and the names REB recognizes are replaced by salted tokens before text is stored. Name recognition is a heuristic and misses names; see [Privacy](#privacy).
 - **Reconstructions close only when the record is complete.** A rebuilt process or SOP item is `ready` only with an owner, distinct evidence for every required case, a verification run recorded as evidence from an independent source, and no blocking unknown on its layer. `ready` means the record is complete and checked; it does not certify that the process will work. These are REA's reconstruction obligation ledgers, applied to organizations.
 - **Copying has limits.** Each finding can be tagged as codifiable, needs a capability, needs an asset, or non-transferable (relationships, licences, location, timing, founder).
+
+## Why not just ask an AI assistant?
+
+Often that is enough. In the one blind comparison so far (one invented case, n = 1), an
+assistant using REB and the same assistant without it **tied**, and REB took about 6× the
+tool calls. Better answers have not been shown.
+
+What REB adds is the record:
+- It lasts between sessions. Sources, evidence and open questions are in a file on your computer, not in a chat.
+- Each finding names its evidence: which source, and the exact words when a quote was recorded. Another person can check it.
+- What nobody has answered stays on the list as unknown.
+
+For a quick question, ask an assistant. For something you will come back to, hand over or
+have to defend, a record helps.
 
 ## Install
 
@@ -162,23 +184,63 @@ Analyses:
 | `it-systems` | Systems and data map, manual hand-offs. Software internals go to REA | self, engaged |
 | `ngo-funder` | Non-profit evidence file for a funder, partner or board: governance, money in and out, reach, impact evidence | engaged, self |
 | `desk-scan` | Public records and signals only: observations and questions | public |
+| `blueprint` | How an organization is built, component by component: known, inferred, unknown (exploratory) | self, engaged, public |
 
 Profiles are plain-text checklists (YAML). If you know a trade, you can write one
 without programming: see the [profile guide](https://github.com/samimeseik/reb/blob/main/docs/PROFILE_GUIDE.md).
 
 ## With your own files
 
+Ingesting files is only the first half. A finding appears in the report once you record a
+claim that cites evidence. This block runs as it is; then repeat it with your own exports.
+
+<!-- walkthrough: tests/test_readme.py runs this block as written -->
 ```bash
 mkdir my-workshop && cd my-workshop
-reb init --name "Workshop capture" --subject "Our workshop" --mode self \
-         --authorization "owner" --profile sop-replication --language en
+# Two tiny files stand in for your own exports.
+cat > orders.csv <<'CSV'
+order,step,date
+101,received,2026-10-01 09:00
+101,delivered,2026-10-13 09:00
+102,received,2026-10-03 09:00
+102,delivered,2026-10-20 09:00
+103,received,2026-10-06 09:00
+103,delivered,2026-10-20 09:00
+CSV
+cat > "WhatsApp Chat - Orders.txt" <<'CHAT'
+08.10.2026 09:15 - Layla: 101 is still waiting for paint
+08.10.2026 09:20 - Samer: the booth is full until Monday
+CHAT
 
-reb ingest ~/exports/orders.csv --custody subject_held --origin "workshop office"
-reb ingest ~/exports/"WhatsApp Chat - Orders.txt" --custody subject_held \
-         --origin "orders group" --legal-basis "staff notice 2026-10"
+reb init --name "Workshop capture" --subject "Our workshop" --mode self \
+  --authorization "owner" --profile sop-replication --language en
+reb ingest orders.csv --kind event_log --custody subject_held --origin "workshop office"
+reb ingest "WhatsApp Chat - Orders.txt" --custody subject_held \
+  --origin "orders group" --legal-basis "staff notice 2026-10"
+
+# The path and time from order to delivery, measured from the table
+reb eventlog src_8428409bc34e --case-column order --activity-column step --time-column date
+# What somebody says about it, quoted from the chat
+reb evidence --source src_d94d00487ea5 --authority testimony --quote "the booth is full until Monday" \
+  --fact "The workshop says the paint booth was full, so orders waited."
+reb claim --statement "Orders took a median of 14 days from receipt to delivery." \
+  --layer operations --item ops.core-process --kind enacted --evidence ev_9943238d209e
+reb claim --statement "Orders wait for the paint booth." \
+  --layer operations --item ops.bottleneck --evidence ev_bae117e6c22a
+reb unknown add --question "How long does one order spend in the paint booth?" --layer operations \
+  --item ops.bottleneck --probe "Time ten orders at the booth."
+
 reb coverage
 reb report --lang en --out report.md
 ```
+
+`report.md` now has two findings. The 14 days are grade **C**, a record the workshop handed
+over. The booth is grade **D**, one person's word. Copy the ids of your own files from the
+output of each command.
+
+- **CSV from Excel on Windows** may not be UTF-8. REB recognizes the usual Turkish and Arabic
+  encodings, says which one it used, and asks for `--encoding` when it cannot tell.
+- **Workbooks** are read sheet by sheet, and the output names each one. `reb eventlog --sheet NAME` picks one.
 
 ## A blueprint from a public website (exploratory)
 
@@ -257,8 +319,9 @@ if they share no controller and no derivation ancestry. See
 ## Privacy
 
 - **Local-first.** REB stores the ledger in `<workspace>/.reb/`, which is git-ignored automatically. It never copies original files.
-- **Pseudonymized at ingest.** Chat senders, e-mails, phone numbers, IBANs and national ids are replaced with stable tokens before text is stored. The mapping stays local and never appears in reports.
-- **Other names can be missed.** Names inside ordinary text are found by a heuristic. Pass `--name "Full Name"` to `reb ingest` for each person you know is in the file, and check the stored text with `reb read` before you share it or connect a hosted model.
+- **Pseudonymized at ingest.** Chat senders, e-mails, phone numbers, IBANs and national ids (Turkish, Saudi, Emirati, Egyptian, Sudanese) are replaced with stable tokens before text is stored. The mapping stays local and never appears in reports. `.reb/` can be opened only by your user account.
+- **Doubtful numbers are hidden.** A bare 10-digit number starting with 1, 2 or 5, or any bare 11-digit number, may be an id or a phone, so it is replaced. It is kept when its column says order, invoice or amount, or when it has a currency, decimals or a code such as `INV-`. Formats REB does not know can still get through.
+- **Other names can be missed.** Names inside ordinary text are found by a heuristic. Pass `--name "Full Name"` to `reb ingest` for each person you know is in the file (ingest it again if you notice one later: what is stored is cleaned too), and check the stored text with `reb read` before you share it or connect a hosted model.
 - If your agent sends this data to a hosted model, that is a cross-border transfer under KVKK, GDPR or PDPL. See [docs/LEGAL.md](https://github.com/samimeseik/reb/blob/main/docs/LEGAL.md).
 
 ## Status
@@ -268,6 +331,7 @@ Alpha. Commands and the ledger format may still change.
 - **0.2.0** is the first version prepared for PyPI. It has the evidence engine, the
   CLI, the MCP server, eight profiles and the blueprint layer. See the
   [changelog](https://github.com/samimeseik/reb/blob/main/CHANGELOG.md).
+- **Mostly written with Claude.** Most of the code, tests and documentation was written with Claude, an AI model; the commit history marks it.
 - **Audit: run by AI, not by an outside party.** In October 2026 Claude, an AI model,
   reviewed the code at the maintainer's request ([audit/](https://github.com/samimeseik/reb/tree/main/audit/)). It found 11 ways
   the grades and `ready` could overstate confidence. All 11 were fixed, also with

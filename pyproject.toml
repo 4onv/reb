@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "reb-agents"
 dynamic = ["version"]
-description = "REB: Reverse Engineer any Business. Evidence-graded analysis of how an organization actually works, for AI agents (MCP) and the terminal."
+description = "REB: Reverse Engineer any Business. Evidence-graded analysis of how companies, workshops and non-profits actually work, for AI agents (MCP) and the terminal."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]

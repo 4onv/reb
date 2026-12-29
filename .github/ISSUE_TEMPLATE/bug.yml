@@ -1,0 +1,39 @@
+name: Bug / خلل
+description: Something does not work as described. شيء لا يعمل كما هو موصوف.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Do not paste real company data, names or a `.reb/` folder.
+        البلاغات عامة. لا تلصق بيانات شركة حقيقية ولا أسماء ولا مجلد `.reb/`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ماذا حدث، وماذا كنت تتوقع؟
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Commands or steps, with invented data / الأوامر أو الخطوات، ببيانات مُختلقة
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Full error message / رسالة الخطأ كاملة
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: REB version / إصدار REB
+      description: Output of `reb --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version / نظام التشغيل وإصدار Python
+      placeholder: Ubuntu 24.04, Python 3.12

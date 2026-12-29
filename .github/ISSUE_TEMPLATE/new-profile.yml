@@ -1,0 +1,50 @@
+name: New profile / ملف تشغيل جديد
+description: Suggest a checklist for a trade you know. No programming needed. اقترح قائمة أسئلة لمهنة تعرفها، بلا برمجة.
+labels: [profile]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in Arabic or English. Do not mention a real company or person.
+        If you prefer to write the file yourself, see the [guide](https://github.com/samimeseik/reb/blob/main/docs/PROFILE_GUIDE.md).
+
+        اكتب بالعربية أو الإنجليزية، ولا تذكر شركة أو شخصاً حقيقياً.
+        وإن فضّلت كتابة الملف بنفسك فراجع [الدليل](https://github.com/samimeseik/reb/blob/main/docs/PROFILE_GUIDE.ar.md).
+  - type: input
+    id: topic
+    attributes:
+      label: What is the checklist about? / ما موضوع القائمة؟
+      placeholder: Month-end closing in a small trading company / الإقفال الشهري في شركة تجارية صغيرة
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who would use it, and to decide what? / من سيستخدمها، وليقرر ماذا؟
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: The questions you would ask, and where the evidence usually is / الأسئلة التي ستطرحها، وأين يوجد الدليل عادة
+      description: Three are enough to start. ثلاثة تكفي للبداية.
+      placeholder: |
+        1. Question / السؤال:
+           Evidence / الدليل:
+    validations:
+      required: true
+  - type: input
+    id: experience
+    attributes:
+      label: Your experience with this work (optional) / خبرتك بهذا العمل (اختياري)
+      description: The kind of work and roughly how long. No employer name. نوع العمل ومدته تقريباً، دون اسم جهة العمل.
+  - type: dropdown
+    id: write
+    attributes:
+      label: Would you like to write the file? / هل تريد كتابة الملف؟
+      options:
+        - Yes / نعم
+        - Yes, with help / نعم، مع مساعدة
+        - No, only suggesting / لا، أقترح فقط
+    validations:
+      required: true

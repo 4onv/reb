@@ -12,7 +12,7 @@ from typing import Any
 
 from .application import analysis, coverage, ingest, report
 from .domain.errors import RebError
-from .domain.ledger import Ledger
+from .domain.ledger import REB_DIR, Ledger
 from .profiles import list_profiles as _list_profiles
 from .profiles import load_profile
 
@@ -41,6 +41,35 @@ def _safe(fn):
             return {"error": "invalid_input", "message": str(exc).splitlines()[0] if str(exc) else repr(exc)}
 
     return wrapper
+
+
+def _writable(path: str, workspace: str | None, overwrite: bool) -> Path:
+    """Reports are written inside the workspace, outside .reb/, and never over an existing
+    file unless asked: an agent may be following text it read in a document."""
+    root = _ws(workspace).resolve()
+    target = (root / Path(path).expanduser()).resolve()
+    if not target.is_relative_to(root) or target.is_relative_to(root / REB_DIR) or target == root:
+        raise RebError("path_outside_workspace", f"{path} is not inside the workspace {root} (or is in its .reb folder). "
+                       "Give a file name relative to the workspace.")
+    if not target.parent.is_dir():
+        raise RebError("no_such_folder", f"The folder {target.parent} does not exist.")
+    if target.is_dir() or (target.exists() and not overwrite):
+        raise RebError("file_exists", f"{target} already exists. Choose another name, or pass overwrite=true.")
+    return target
+
+
+def _readable(path: str) -> str:
+    """With REB_READ_ROOTS set (folders separated like PATH), only files inside them can be read."""
+    roots = [Path(r).expanduser().resolve() for r in os.environ.get("REB_READ_ROOTS", "").split(os.pathsep) if r.strip()]
+    target = Path(path).expanduser().resolve()
+    if roots and not any(target.is_relative_to(r) for r in roots):
+        raise RebError("path_not_allowed", f"{path} is outside the folders in REB_READ_ROOTS.")
+    return str(target) if roots else path
+
+
+def _profile_name(profile: str | None) -> str | None:
+    """A profile given as a path is a file read like any other."""
+    return _readable(profile) if profile and Path(profile).suffix else profile
 
 
 def _dump(obj: Any) -> Any:
@@ -79,6 +108,7 @@ def build_server():
         organization), public (public sources only). authorization is required unless public.
         aliases: the subject's other names and web domains; sources from them are never
         counted as independent of the subject."""
+        profile = _profile_name(profile)
         if profile:
             prof = load_profile(profile)
             if mode not in [m.value for m in prof.allowed_modes]:
@@ -97,7 +127,7 @@ def build_server():
         upstream_ids: list[str] | None = None, verification_ids: list[str] | None = None,
         independent_channel: bool = False, site: str | None = None, period_start: str | None = None,
         period_end: str | None = None, notes: str | None = None, names: list[str] | None = None,
-        kind_reason: str | None = None, workspace: str | None = None,
+        kind_reason: str | None = None, encoding: str | None = None, workspace: str | None = None,
     ) -> dict:
         """Register a source file (PDF, DOCX, TXT, CSV/XLSX, e-invoice XML, WhatsApp export,
         image, interview audio/transcript) and extract its inventory facts.
@@ -110,15 +140,17 @@ def build_server():
         controller: who controls the content. The organization's own staff/documents/systems are
         forced to one controller. period_start/period_end (YYYY-MM-DD) bound what the source covers.
         names: people to pseudonymize beyond those detected automatically. kind_reason: required
-        when kind crosses families with the detected kind (e.g. a spreadsheet declared a document)."""
+        when kind crosses families with the detected kind (e.g. a spreadsheet declared a document).
+        Ingesting a file again with names also removes those people from what is already stored.
+        encoding: of a text or CSV file when REB cannot tell (cp1254 Turkish, cp1256 Arabic)."""
         with Ledger.open(_ws(workspace), write=True) as led:
             return ingest.ingest_file(
-                led, path, custody=custody, origin_party=origin_party,
+                led, _readable(path), custody=custody, origin_party=origin_party,
                 controller=controller, kind=kind, title=title, legal_basis=legal_basis,
                 sensitivity=sensitivity, language=language, upstream_ids=upstream_ids,
                 verification_ids=verification_ids, independent_channel=independent_channel,
                 context={"site": site, "period_start": period_start, "period_end": period_end}, notes=notes,
-                names=names, kind_reason=kind_reason,
+                names=names, kind_reason=kind_reason, encoding=encoding,
             )
 
     @server.tool()
@@ -272,14 +304,17 @@ def build_server():
     def analyze_event_log(
         source_id: str, case_column: str | None = None, activity_column: str | None = None,
         time_column: str | None = None, activity_map: dict[str, list[str]] | None = None,
-        case_pattern: str | None = None, entity: str | None = None, workspace: str | None = None,
+        case_pattern: str | None = None, entity: str | None = None, sheet: str | None = None,
+        workspace: str | None = None,
     ) -> dict:
         """Process mining: variants, directly-follows graph (with Mermaid), cycle times, rework.
-        Tables: give case/activity/time columns. Chat exports: give activity_map and case_pattern."""
+        Tables: give case/activity/time columns (and sheet for a workbook; default: the active one).
+        Chat exports: give activity_map and case_pattern."""
         with Ledger.open(_ws(workspace), write=True) as led:
             return analysis.analyze_event_log(
                 led, source_id, case_column=case_column, activity_column=activity_column,
                 time_column=time_column, activity_map=activity_map, case_pattern=case_pattern, entity=entity,
+                sheet=sheet,
             )
 
     @server.tool()
@@ -303,7 +338,7 @@ def build_server():
     def inspect_coverage(profile: str | None = None, workspace: str | None = None) -> dict:
         """Coverage by layer and by profile checklist item, computed from the ledger."""
         with Ledger.open(_ws(workspace), write=False) as led:
-            return coverage.inspect_coverage(led, profile)
+            return coverage.inspect_coverage(led, _profile_name(profile))
 
     @server.tool()
     @_safe
@@ -317,7 +352,7 @@ def build_server():
         once its run is recorded with record_verification."""
         with Ledger.open(_ws(workspace), write=True) as led:
             return _dump(coverage.record_obligation(led, item=item, owner=owner,
-                                                    case_evidence=case_evidence, verifier=verifier, profile=profile))
+                                                    case_evidence=case_evidence, verifier=verifier, profile=_profile_name(profile)))
 
     @server.tool()
     @_safe
@@ -330,25 +365,29 @@ def build_server():
         obligation's verifier. The source must be independent of the case evidence."""
         with Ledger.open(_ws(workspace), write=True) as led:
             return coverage.record_verification(led, item=item, source_id=source_id, kind=kind, result=result,
-                                                fact=fact, location=location, quote=quote, profile=profile)
+                                                fact=fact, location=location, quote=quote,
+                                                profile=_profile_name(profile))
 
     @server.tool()
     @_safe
     def build_obligation_ledger(profile: str | None = None, workspace: str | None = None) -> dict:
         """Status of every reconstruction obligation: ready / open / failed / unknown, with reasons."""
         with Ledger.open(_ws(workspace), write=False) as led:
-            return coverage.obligation_ledger(led, profile)
+            return coverage.obligation_ledger(led, _profile_name(profile))
 
     @server.tool()
     @_safe
     def render_report(language: str | None = None, profile: str | None = None,
-                      out_path: str | None = None, workspace: str | None = None) -> dict:
-        """Render the Markdown evidence report (ar or en). Writes to out_path if given."""
+                      out_path: str | None = None, overwrite: bool = False, workspace: str | None = None) -> dict:
+        """Render the Markdown evidence report (ar or en). Writes to out_path if given: a path
+        inside the workspace, not replacing an existing file unless overwrite=true."""
+        out = _writable(out_path, workspace, overwrite) if out_path else None
+        profile = _profile_name(profile)
         with Ledger.open(_ws(workspace), write=False) as led:
             text = report.render_report(led, language=language, profile=profile)
-            if out_path:
-                Path(out_path).write_text(text, encoding="utf-8")
-                return {"written": out_path}
+            if out:
+                out.write_text(text, encoding="utf-8")
+                return {"written": str(out)}
             return {"report": text}
 
     # ------------------------------------------------------------ blueprint layer
@@ -487,24 +526,27 @@ def build_server():
     @server.tool()
     @_safe
     def render_blueprint(language: str | None = None, md_path: str | None = None, html_path: str | None = None,
-                         pdf_path: str | None = None, workspace: str | None = None) -> dict:
-        """Write the blueprint as Markdown, an interactive HTML page and/or PDF (needs local Chrome)."""
+                         pdf_path: str | None = None, overwrite: bool = False, workspace: str | None = None) -> dict:
+        """Write the blueprint as Markdown, an interactive HTML page and/or PDF (needs local Chrome).
+        Paths must be inside the workspace; existing files are kept unless overwrite=true."""
         from .application.blueprint import build_blueprint as build
         from .application.blueprint_render import html_to_pdf, render_html, render_markdown
 
+        if pdf_path and not html_path:
+            html_path = f"{pdf_path.removesuffix('.pdf')}.html"
+        md, page, pdf = (_writable(p, workspace, overwrite) if p else None for p in (md_path, html_path, pdf_path))
         with Ledger.open(_ws(workspace), write=False) as led:
             bp = build(led)
             lang = language or led.engagement.language
         written = {}
-        if md_path:
-            Path(md_path).write_text(render_markdown(bp, lang), encoding="utf-8")
-            written["md"] = md_path
-        if html_path or pdf_path:
-            hp = Path(html_path or Path(pdf_path).with_suffix(".html"))
-            hp.write_text(render_html(bp, lang), encoding="utf-8")
-            written["html"] = str(hp)
-            if pdf_path:
-                written["pdf"] = pdf_path if html_to_pdf(hp, Path(pdf_path)) else "no local Chrome/Chromium found"
+        if md:
+            md.write_text(render_markdown(bp, lang), encoding="utf-8")
+            written["md"] = str(md)
+        if page:
+            page.write_text(render_html(bp, lang), encoding="utf-8")
+            written["html"] = str(page)
+        if pdf:
+            written["pdf"] = str(pdf) if html_to_pdf(page, pdf) else "no local Chrome/Chromium found"
         return written or {"markdown": render_markdown(bp, lang)}
 
     return server

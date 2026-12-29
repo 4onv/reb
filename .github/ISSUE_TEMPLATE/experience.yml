@@ -1,0 +1,57 @@
+name: Experience report / تجربة استخدام
+description: You tried REB. What helped, what did not? جرّبت REB، فما الذي أفادك وما الذي لم يفدك؟
+labels: [experience]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A report that REB did not help is as useful as one that it did. This issue is public:
+        do not name an organization, customer or employee.
+
+        التقرير الذي يقول إن REB لم يفد مهم بقدر التقرير الإيجابي. هذا البلاغ عام، فلا تذكر اسم منشأة أو عميل أو موظف.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What were you trying to find out? / ماذا كنت تحاول أن تعرف؟
+    validations:
+      required: true
+  - type: dropdown
+    id: data
+    attributes:
+      label: What did you use it on? / على ماذا استخدمته؟
+      options:
+        - The example or invented data / المثال أو بيانات مُختلقة
+        - My own organization / منشأتي
+        - An organization that gave me a mandate / منشأة فوّضتني
+        - Public sources only / مصادر عامة فقط
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you get out of it that you did not know before? / ماذا عرفت منه ولم تكن تعرفه؟
+      description: '"Nothing" is a valid answer. "لا شيء" جواب مقبول.'
+    validations:
+      required: true
+  - type: textarea
+    id: problems
+    attributes:
+      label: What was wrong, confusing or slow? / ما الذي كان خاطئاً أو مربكاً أو بطيئاً؟
+    validations:
+      required: true
+  - type: input
+    id: profile
+    attributes:
+      label: Profile and version (optional) / ملف التشغيل والإصدار (اختياري)
+      placeholder: sop-replication, reb 0.2.0
+  - type: checkboxes
+    id: quote
+    attributes:
+      label: May we quote you? (optional) / هل تسمح باقتباس كلامك؟ (اختياري)
+      description: >
+        Leave this empty and we will not quote you outside this issue. You can change your mind at
+        any time with a comment here. إن تركتها فارغة فلن نقتبس كلامك خارج هذا البلاغ، ويمكنك تغيير رأيك
+        في أي وقت بتعليق هنا.
+      options:
+        - label: Yes, you may quote this report publicly WITHOUT my name. / نعم، يمكن اقتباس هذا التقرير علناً دون اسمي.
+        - label: Yes, you may quote this report publicly WITH my GitHub username. / نعم، يمكن اقتباسه علناً مع اسم حسابي في GitHub.

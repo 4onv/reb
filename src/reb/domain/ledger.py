@@ -20,6 +20,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from .errors import RebError
 from .grading import (
     AUTHORITY_RANK,
@@ -33,6 +35,7 @@ from .grading import (
 )
 from .guardrails import (
     Pseudonymizer,
+    detect_person_names,
     check_authority,
     check_source_admissible,
     check_vocabulary,
@@ -100,6 +103,29 @@ def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
+def write_private(path: Path, text: str) -> None:
+    """Replace a file in one step; only its owner can read it."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    tmp.chmod(0o600)  # in case an old temporary file was there
+    tmp.replace(path)
+
+
+def _restrict(path: Path, mode: int) -> None:
+    """Best effort: the owner of a workspace on a shared disk may be someone else."""
+    with contextlib.suppress(OSError):
+        if path.stat().st_mode & 0o777 != mode:
+            path.chmod(mode)
+
+
+# Free-text fields that can name a person, wherever they are in the ledger.
+_FREE_TEXT = {"title", "notes", "note", "origin_party", "controller", "legal_basis", "fact", "quote", "location",
+              "entity", "normalized", "limitations", "statement", "question", "recommended_probes", "reason",
+              "assumptions", "test", "name", "owner", "description"}
+
+
 class Ledger:
     def __init__(self, workspace: Path, data: LedgerData):
         self.workspace = Path(workspace)
@@ -149,6 +175,7 @@ class Ledger:
         ledger = cls(workspace, LedgerData(engagement=engagement))
         (ledger.root / "text").mkdir(parents=True, exist_ok=True)
         (ledger.root / ".gitignore").write_text("*\n", encoding="utf-8")
+        ledger.make_private()
         ledger.save()
         return ledger
 
@@ -161,7 +188,25 @@ class Ledger:
                 f"No engagement in {workspace}. Run `reb init` (or open_engagement) first.",
             )
         data = LedgerData.model_validate_json(path.read_text(encoding="utf-8"))
-        return cls(Path(workspace), data)
+        ledger = cls(Path(workspace), data)
+        ledger.make_private()  # also tightens workspaces made by earlier versions
+        return ledger
+
+    def make_private(self) -> None:
+        """Only the owner can open `.reb/` and the pseudonym map: 0700 folders, 0600 files."""
+        _restrict(self.root, 0o700)
+        _restrict(self.root / "text", 0o700)
+        for path in [*self.root.glob("*"), *(self.root / "text").glob("*"), self.root / ".gitignore"]:
+            if path.is_file() and not path.is_symlink():
+                _restrict(path, 0o600)
+        names = self.pseudonym_map_path
+        if names.is_file():
+            _restrict(names, 0o600)
+        # A folder given in REB_PSEUDONYM_DIR is closed too, unless it also holds other things.
+        if names.parent != self.root and names.parent.is_dir() and all(
+            re.fullmatch(r"eng_[0-9a-f]+\.json(\.\d+\.tmp)?", p.name) for p in names.parent.iterdir()
+        ):
+            _restrict(names.parent, 0o700)
 
     @classmethod
     @contextlib.contextmanager
@@ -171,7 +216,7 @@ class Ledger:
         root = Path(workspace) / REB_DIR
         if not (root / "ledger.json").exists():
             raise RebError("no_engagement", f"No engagement in {workspace}. Run `reb init` first.")
-        with open(root / "lock", "a+") as lock:
+        with os.fdopen(os.open(root / "lock", os.O_RDWR | os.O_CREAT, 0o600), "r+") as lock:
             if fcntl:
                 fcntl.flock(lock, fcntl.LOCK_EX)
             try:
@@ -185,15 +230,12 @@ class Ledger:
 
     def save(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
-        tmp = self.root / f"ledger.json.{os.getpid()}.tmp"
-        tmp.write_text(self.data.model_dump_json(indent=2), encoding="utf-8")
-        tmp.replace(self.root / "ledger.json")
         if self._pseudo is not None:
+            self.data.business_numbers = sorted(self._pseudo.keep)
             path = self.pseudonym_map_path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            ptmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-            ptmp.write_text(json.dumps(self._pseudo.persisted(), ensure_ascii=False, indent=2), encoding="utf-8")
-            ptmp.replace(path)
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            write_private(path, json.dumps(self._pseudo.persisted(), ensure_ascii=False, indent=2))
+        write_private(self.root / "ledger.json", self.data.model_dump_json(indent=2))
 
     @property
     def pseudonym_map_path(self) -> Path:
@@ -209,11 +251,61 @@ class Ledger:
         if self._pseudo is None:
             path = self.pseudonym_map_path
             mapping = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-            self._pseudo = Pseudonymizer(mapping, salt=self.engagement.salt)
+            self._pseudo = Pseudonymizer(mapping, salt=self.engagement.salt, keep=self.data.business_numbers)
         return self._pseudo
 
     def scrub(self, text: str | None) -> str | None:
         return None if text is None else self.pseudonymizer.scrub(text)
+
+    def scrub_values(self, value: Any) -> Any:
+        """Scrub every string inside lists and dicts. Numbers are data and stay as they are."""
+        if isinstance(value, str):
+            return self.scrub(value)
+        if isinstance(value, (list, tuple)):
+            return [self.scrub_values(v) for v in value]
+        if isinstance(value, dict):
+            return {self.scrub_values(k): self.scrub_values(v) for k, v in value.items()}
+        return value
+
+    def add_names(self, names: list[str]) -> list[str]:
+        """People the user says are mentioned. Text that is already stored is scrubbed again,
+        with every title, fact, quote, claim and note in the ledger. Ids do not change."""
+        added = self.pseudonymizer.learn(names)
+        if not names:
+            return added
+        hide = self.pseudonymizer.scrub_names
+        for source in self.data.sources.values():
+            if source.text_path:
+                text = self.source_text(source.id) or ""
+                if (clean := hide(text)) != text:
+                    write_private(self.workspace / source.text_path, clean)
+
+        def clean_value(value: Any) -> Any:
+            if isinstance(value, str):
+                return hide(value)
+            if isinstance(value, list):
+                return [clean_value(v) for v in value]
+            if isinstance(value, dict):
+                return {clean_value(k): clean_value(v) for k, v in value.items()}
+            clean_record(value)
+            return value
+
+        def clean_record(record: Any) -> None:
+            if not isinstance(record, BaseModel):
+                return
+            for field in type(record).model_fields:
+                value = getattr(record, field)
+                if field in _FREE_TEXT and not (field == "controller" and value.startswith("subject:")):
+                    setattr(record, field, clean_value(value))
+                elif isinstance(value, BaseModel):
+                    clean_record(value)
+
+        for field in type(self.data).model_fields:
+            records = getattr(self.data, field)
+            if isinstance(records, dict):
+                for record in records.values():
+                    clean_record(record)
+        return added
 
     @property
     def engagement(self) -> Engagement:
@@ -239,6 +331,7 @@ class Ledger:
         artifact_ids: list[str] | None = None,
         independent_channel: bool = False,
         notes: str | None = None,
+        encoding: str | None = None,
     ) -> Source:
         """Build and check a source without storing it (ingest checks before parsing)."""
         sha = hashlib.sha256(content).hexdigest()
@@ -273,20 +366,32 @@ class Ledger:
             context=context or ObservationContext(),
             independent_channel=independent_channel,
             notes=notes,
+            encoding=encoding,
         )
         normalize_controller(self.engagement, source)
         check_source_admissible(self.engagement, source, set(self.data.sources))
         return source
 
-    def add_source(self, *, text: str | None = None, **kwargs: Any) -> tuple[Source, bool]:
-        """Register a source. Returns (source, created). Text is stored pseudonymized."""
+    def add_source(
+        self, *, text: str | None = None, names: list[str] | None = None, **kwargs: Any
+    ) -> tuple[Source, bool]:
+        """Register a source. Returns (source, created). Its text, title and notes are stored
+        pseudonymized: people in `names`, and those detected in any of the three."""
         source = self.build_source(**kwargs)
         if source.id in self.data.sources:
             return self.data.sources[source.id], False
+        described = "\n\n".join(t for t in (source.title, source.origin_party, source.notes) if t)
+        self.pseudonymizer.learn([*(names or []), *detect_person_names(text), *detect_person_names(described)])
+        source.title, source.notes = self.scrub(source.title) or "", self.scrub(source.notes)
+        source.origin_party = self.scrub(source.origin_party) or ""
+        if not source.controller.startswith("subject:"):
+            source.controller = self.scrub(source.controller) or ""
+        if source.legal_basis:  # names only: a registry number must stay readable
+            source.legal_basis = self.pseudonymizer.scrub_names(source.legal_basis)
         if text is not None:
             text_file = self.root / "text" / f"{source.id}.txt"
-            text_file.parent.mkdir(parents=True, exist_ok=True)
-            text_file.write_text(self.pseudonymizer.scrub(text), encoding="utf-8")
+            text_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            write_private(text_file, self.pseudonymizer.scrub(text))
             source.text_path = str(text_file.relative_to(self.workspace))
         self.data.sources[source.id] = source
         if text is not None:
@@ -393,16 +498,20 @@ class Ledger:
         check_authority(source, authority)
         fact = self.scrub(fact) or ""
         check_vocabulary(fact)
-        entity = self.scrub(entity)
+        entity, location = self.scrub(entity), self.scrub(location)
         limitations = list(limitations or [])
         if quote is not None:
             if not quote.strip():
                 raise RebError("empty_quote", "An empty quote checks nothing. Omit it or quote the source.")
-            quote = self.scrub(quote)
+            as_given, quote = quote, self.scrub(quote)
             text = self.source_text(source_id)
+            # Names learned after this source was stored change how a quote is scrubbed, so
+            # compare the two as given, and with both scrubbed by what is known now.
             if text is None:
                 limitations.append("quote not machine-checked: source has no extracted text")
-            elif normalize_text(quote) not in normalize_text(text):
+            elif normalize_text(as_given) not in normalize_text(text) and normalize_text(
+                quote
+            ) not in normalize_text(self.scrub(text) or ""):
                 raise RebError(
                     "quote_not_found",
                     "The quote does not appear in the source text. Quote the source verbatim "
@@ -428,7 +537,7 @@ class Ledger:
             authority=authority,
             confidence=confidence,
             grade=grade,
-            normalized=normalized or {},
+            normalized=self.scrub_values(normalized or {}),
             limitations=limitations,
             as_of=as_of,
         )

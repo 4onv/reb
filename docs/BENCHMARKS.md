@@ -22,7 +22,8 @@ Verdicts are used **only for calibration**. The engine does not accept them as e
 | Kahve Dünyası (café chain) | business (`restaurant-cafe`) | production page, franchise page | 4 | 2 | 2 | 0 |
 | **Total** | | | **24** | **13** | **10** | **1** |
 
-Accuracy, counting a partial as one half:
+**Strict accuracy, counting only fully correct predictions: 13 of 24 = 54%.** Counting a partial as one
+half gives (13 + 5) / 24 = 75%. By confidence, with the half-credit count:
 
 | Confidence | Graded | Accuracy |
 |---|---|---|

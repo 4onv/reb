@@ -195,6 +195,12 @@ if(window.mermaid){mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefe
 """
 
 
+# The process map is drawn by Mermaid, loaded from a CDN. The hash is of dist/mermaid.min.js
+# in the npm package: a browser refuses the script if the CDN ever serves anything else.
+MERMAID_VERSION = "10.9.8"
+MERMAID_SRI = "sha384-N3QqR/7q+xm3BGX+CBbNI8AUmRRqcsDzToy+0z1NLDI0QmTKW8zvwLvqulJgk3dP"
+
+
 def render_html(bp: dict[str, Any], lang: str) -> str:
     t = _t(lang)
     e = html.escape
@@ -295,7 +301,8 @@ def render_html(bp: dict[str, Any], lang: str) -> str:
         f"<!doctype html><html lang='{e(lang)}' dir='{direction}'><head><meta charset='utf-8'>"
         f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>{e(t['title'])} · {e(idn['subject'])}</title>"
         f"<style>{_CSS}</style></head><body><main>{''.join(parts)}</main>"
-        "<script src='https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js'></script>"
+        f"<script src='https://cdn.jsdelivr.net/npm/mermaid@{MERMAID_VERSION}/dist/mermaid.min.js' "
+        f"integrity='{MERMAID_SRI}' crossorigin='anonymous'></script>"
         f"<script>{_JS}</script></body></html>"
     )
 

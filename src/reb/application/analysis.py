@@ -19,10 +19,14 @@ from ..timeparse import infer_dayfirst, parse_timestamp
 # ---------------------------------------------------------------- event logs
 
 
-def _events_from_table(ledger: Ledger, source_id: str, case_col: str, activity_col: str, time_col: str):
-    rows = spreadsheet.read_rows(ledger.read_original(source_id))
+def _events_from_table(ledger: Ledger, source_id: str, case_col: str, activity_col: str, time_col: str,
+                       sheet: str | None = None):
+    table = spreadsheet.read_table(ledger.read_original(source_id), ledger.source(source_id).encoding)
+    rows = table.sheet(sheet).rows
     if rows and not {case_col, activity_col, time_col} <= set(rows[0]):
-        raise RebError("missing_columns", f"Columns not found. Available: {list(rows[0])}.")
+        others = [s.name for s in table.sheets if len(table.sheets) > 1]
+        raise RebError("missing_columns", f"Columns not found. Available: {list(rows[0])}."
+                       + (f" The workbook has sheets {others}; choose one with --sheet." if others else ""))
     dayfirst, _ = infer_dayfirst(r.get(time_col) for r in rows)
     events = []
     for i, row in enumerate(rows, start=2):
@@ -134,6 +138,7 @@ def analyze_event_log(
     activity_map: dict[str, list[str]] | None = None,
     case_pattern: str | None = None,
     entity: str | None = None,
+    sheet: str | None = None,
 ) -> dict[str, Any]:
     src = ledger.source(source_id)
     if src.kind == SourceKind.CHAT_EXPORT:
@@ -150,11 +155,12 @@ def analyze_event_log(
     else:
         if not (case_column and activity_column and time_column):
             raise RebError("missing_columns", "Tables need case_column, activity_column and time_column.")
-        events = _events_from_table(ledger, source_id, case_column, activity_column, time_column)
+        events = _events_from_table(ledger, source_id, case_column, activity_column, time_column, sheet)
         limitations = ["Only activities recorded in this export appear; off-system work is invisible."]
     if not events:
         raise RebError("no_events", "No events could be built from this source with the given mapping.")
-    result = discover_process(events)
+    # Case ids and step names come from the original file: scrub them before they are kept.
+    result = ledger.scrub_values(discover_process(events))
     result["mermaid"] = to_mermaid(result)
     ct = result["cycle_time_hours"]
     top = result["variants"][0]
@@ -270,6 +276,7 @@ def compare_stated_vs_enacted(
     """Compare what documents/people state against what records/observation show.
     Only claims about the same entity and in the same unit are compared. A gap
     beyond the tolerance opens (or reopens) an Unknown with status `contradicted`."""
+    entity = ledger.scrub(entity)  # as it was stored on the claims
     claims = [
         c
         for c in ledger.data.claims.values()

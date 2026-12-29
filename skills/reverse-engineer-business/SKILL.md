@@ -37,7 +37,7 @@ Decide **whose organization this is**:
 In public mode, never obtain internal information of a non-consenting organization, contact its staff for it, draft pretexts, log in, or bypass captchas.
 
 For "how does X work / rebuild it", use profile **`blueprint`**. Other profiles:
-`sop-replication`, `dd-evidence`, `factory-capacity`, `hiring-system`, `it-systems`, `desk-scan`.
+`sop-replication`, `dd-evidence`, `factory-capacity`, `hiring-system`, `it-systems`, `ngo-funder`, `desk-scan`.
 
 ## The deep-analysis playbook (follow every step, in order)
 
@@ -104,7 +104,7 @@ For "how does X work / rebuild it", use profile **`blueprint`**. Other profiles:
 ### Step 7: Verification plan and render
 
 - `build_blueprint` ranks the cheapest high-impact tests.
-- `render_blueprint(md_path, html_path, pdf_path)` writes the 7-section report:
+- `render_blueprint(md_path, html_path, pdf_path)` writes the 7-section report (paths inside the workspace; `overwrite=true` to replace a file):
   1. identity
   2. 12-component model with how each is built and the traces to look for
   3. process map

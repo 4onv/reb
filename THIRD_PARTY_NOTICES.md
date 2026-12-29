@@ -35,8 +35,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Optional dependencies
+## Dependencies
 
-Installed only with extras, under their own licenses: pydantic (MIT), PyYAML (MIT),
-mcp (MIT), openpyxl (MIT), pypdf (BSD-3), pytesseract (Apache-2.0), Pillow (MIT-CMU),
-faster-whisper (MIT), pm4py (AGPL-3.0, optional; not imported by default).
+Always installed, under their own licenses: pydantic (MIT) and PyYAML (MIT).
+
+Installed only with extras: mcp (MIT), openpyxl (MIT), pypdf (BSD-3), pytesseract (Apache-2.0), Pillow (MIT-CMU),
+faster-whisper (MIT).
+
+## Loaded by the blueprint page
+
+The HTML blueprint draws its process map with Mermaid 10.9.8 (MIT), https://github.com/mermaid-js/mermaid.
+It is not part of this package: the browser loads it from cdn.jsdelivr.net when you open the page, and
+checks it against a fixed hash. Without a connection the page works and shows the map as text.

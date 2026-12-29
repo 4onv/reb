@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from ..domain.errors import RebError
-from ..domain.guardrails import check_kind_override, check_vocabulary, detect_person_names
+from ..domain.guardrails import check_kind_override, check_vocabulary, detect_person_names, is_role_label
 from ..domain.ledger import Ledger
 from ..domain.models import Confidence, Custody, SourceKind
 from ..providers import default_authority, detect_kind, extract
@@ -32,9 +33,12 @@ def ingest_file(
     notes: str | None = None,
     names: list[str] | None = None,
     kind_reason: str | None = None,
+    encoding: str | None = None,
 ) -> dict[str, Any]:
-    """names: people to pseudonymize in this source beyond those found automatically
-    (chat senders, a given name followed by a surname, honorifics)."""
+    """names: people to pseudonymize beyond those found automatically (chat senders, a given
+    name followed by a surname, titles). They are also removed from everything already in the
+    ledger, so a file can be ingested again only to add names.
+    encoding: of a text or CSV file, when REB cannot tell (cp1254 Turkish, cp1256 Arabic)."""
     path = Path(path).expanduser()
     if not path.is_file():
         raise RebError("file_not_found", f"No file at {path}.")
@@ -53,7 +57,7 @@ def ingest_file(
         content=content,
         kind=kind,
         custody=custody,
-        title=title or path.name,
+        title=title or _file_title(path),
         origin_party=origin_party,
         controller=controller,
         path=str(path),
@@ -69,27 +73,25 @@ def ingest_file(
     # Admissibility is checked before any provider reads the content.
     probe = ledger.build_source(**spec)
     if probe.id in ledger.data.sources:
-        return {"source": ledger.data.sources[probe.id].model_dump(mode="json"), "created": False, "evidence": []}
+        added = ledger.add_names(names or [])
+        return {"source": ledger.data.sources[probe.id].model_dump(mode="json"), "created": False, "evidence": [],
+                "names_added": len(added)}
     try:
-        extraction = extract(path, probe.kind, language=language)
+        extraction = extract(path, probe.kind, language=language, encoding=encoding)
     except ImportError as exc:
         raise RebError("missing_extra", str(exc)) from exc
     pseudo = ledger.pseudonymizer
-    people = [*extraction.names, *(n.strip() for n in names or [] if n.strip()),
-              *detect_person_names(extraction.text)]
-    for name in dict.fromkeys(people):
-        token = pseudo.person(name)
-        # "Ahmet Usta" also appears as plain "Ahmet" inside messages: map the first
-        # name to the same token. Only capitalized first names of 3+ letters.
-        parts = name.split()
-        first = parts[0] if parts else ""
-        if len(first) >= 3 and first[0].isupper() and first != name:
-            pseudo.mapping.setdefault(f"PERSON:{first}", token)
-    source, created = ledger.add_source(text=extraction.text, **spec)
+    pseudo.keep |= extraction.business_numbers
+    text = extraction.text
+    if extraction.tokenized_text and text is not None:
+        text = extraction.tokenized_text(pseudo.identifier)
+    added = ledger.add_names(names or [])
+    people = [n for n in extraction.names if not is_role_label(n)]
+    source, created = ledger.add_source(text=text, names=[*people, *_title_names(path)],
+                                        encoding=extraction.encoding, **spec)
     authority = default_authority(source.kind, source.custody)
     evidence = []
     for fact in extraction.facts:
-        normalized = json.loads(ledger.scrub(json.dumps(fact.normalized, ensure_ascii=False, default=str)))
         ev = ledger.add_evidence(
             source_id=source.id,
             fact=fact.fact,
@@ -100,17 +102,28 @@ def ingest_file(
             location=fact.location,
             entity=fact.entity,
             layer=fact.layer,
-            normalized=normalized,
+            normalized=json.loads(json.dumps(fact.normalized, default=str)),
             limitations=[*fact.limitations],
         )
         evidence.append(ev.model_dump(mode="json"))
     return {
         "source": source.model_dump(mode="json"),
         "created": created,
+        "names_added": len(added),
         "evidence": evidence,
         "limitations": extraction.limitations,
         "text_available": source.text_path is not None,
     }
+
+
+def _title_names(path: Path) -> list[str]:
+    """Names in the file name count even when the user gives another title."""
+    return detect_person_names(re.sub(r"[_.-]+", " ", path.stem))
+
+
+def _file_title(path: Path) -> str:
+    """The file name, with underscores opened up when they join a person's name (they would hide it)."""
+    return path.name.replace("_", " ") if _title_names(path) else path.name
 
 
 def record_observation(

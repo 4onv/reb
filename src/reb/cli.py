@@ -103,6 +103,7 @@ def _run_engagement(led: Ledger, args: argparse.Namespace) -> Any:
             notes=args.notes,
             names=args.name,
             kind_reason=args.kind_reason,
+            encoding=args.encoding,
         )
     if cmd == "read":
         return ingest.read_source(led, args.source_id, start_line=args.start, max_lines=args.max,
@@ -162,6 +163,7 @@ def _run_engagement(led: Ledger, args: argparse.Namespace) -> Any:
         result = analysis.analyze_event_log(
             led, args.source_id, case_column=args.case_column, activity_column=args.activity_column,
             time_column=args.time_column, activity_map=amap, case_pattern=args.case_pattern, entity=args.entity,
+            sheet=args.sheet,
         )
         if args.mermaid:
             Path(args.mermaid).write_text(result["mermaid"] + "\n", encoding="utf-8")
@@ -303,7 +305,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--site")
     s.add_argument("--period-start")
     s.add_argument("--period-end")
-    s.add_argument("--name", action="append", help="a person to pseudonymize in this source (repeatable)")
+    s.add_argument("--name", action="append",
+                   help="a person to pseudonymize, here and in everything already stored (repeatable)")
+    s.add_argument("--encoding", help="text encoding of the file when REB cannot tell: cp1254 (Turkish), cp1256 (Arabic)")
     s.add_argument("--kind-reason", help="why --kind differs from the detected kind (kept on the source)")
 
     s = sub.add_parser("read", help="read a source's stored text with line numbers")
@@ -391,6 +395,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--case-column")
     s.add_argument("--activity-column")
     s.add_argument("--time-column")
+    s.add_argument("--sheet", help="sheet of a workbook (default: the active one)")
     s.add_argument("--activity-map", help='JSON file {"activity": ["keyword", ...]} (chat exports)')
     s.add_argument("--case-pattern", help="regex with one group for the case id (chat exports)")
     s.add_argument("--entity")

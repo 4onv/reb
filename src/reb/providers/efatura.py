@@ -119,4 +119,8 @@ def extract(path: Path) -> Extraction:
     names = [
         p["name"] for i in invoices for p in (i["supplier"], i["customer"]) if p["person"] and p["name"]
     ]
-    return Extraction(provider="efatura", text=text, facts=facts, rows=invoices, names=names)
+    # A VKN is a company's tax number, not a person's.
+    companies = {p["tax_id"] for i in invoices for p in (i["supplier"], i["customer"])
+                 if p["tax_id"] and not p["person"] and p["scheme"] == "VKN" and len(p["tax_id"]) == 10}
+    return Extraction(provider="efatura", text=text, facts=facts, rows=invoices, names=names,
+                      business_numbers=companies)

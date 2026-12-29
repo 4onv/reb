@@ -3,16 +3,16 @@
 1. Mode policy: PUBLIC engagements cannot ingest private sources.
 2. Consent: interviews, recordings and chat exports need a legal basis.
 3. Vocabulary: rendered findings speak in evidence grades, never in warranties.
-4. Pseudonymization: personal identifiers are replaced before text is stored.
+4. Pseudonymization: personal identifiers are replaced before text is stored (privacy.py).
 """
 
 from __future__ import annotations
 
-import hashlib
 import re
 
 from .errors import RebError
 from .models import Authority, Custody, Engagement, Mode, Source, SourceKind
+from .privacy import GIVEN_NAMES, Pseudonymizer, detect_person_names, is_role_label  # noqa: F401 — part of the guardrails
 
 PUBLIC_ALLOWED_KINDS = {
     SourceKind.PUBLIC_RECORD,
@@ -244,116 +244,3 @@ def check_vocabulary(text: str) -> None:
             f"Statement uses warranty language {found}. State what the evidence shows and let "
             "the grade carry the confidence (e.g. 'e-invoices for 12 months show…').",
         )
-
-
-# --- pseudonymization -------------------------------------------------------
-
-_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
-    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b")),
-    # international (+CC …) or Turkish/Gulf mobile (05xx xxx xx xx); kept strict so
-    # dates like 16.10.2026 09:15 and amounts like 12.500.000 are not touched
-    ("PHONE", re.compile(r"(?<![\w+])\+\d{1,3}[\s-]?\d{2,4}[\s-]?\d{3}[\s-]?\d{2,4}(?:[\s-]?\d{2})?(?!\w)")),
-    ("PHONE", re.compile(r"(?<![\w.,/])0?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\w)(?![.,/]\d)")),
-    ("NATIONAL_ID", re.compile(r"\b[1-9]\d{10}\b")),  # e.g. Turkish TCKN (11 digits)
-]
-
-
-# Common given names (Turkish, Arabic, English). A capitalized word after one of these is
-# taken as a surname, so "Ahmet Yilmaz" in a memo is pseudonymized like a chat sender.
-# Heuristic: it finds most names in business documents, not all of them.
-GIVEN_NAMES = {
-    # Turkish
-    "Ahmet", "Mehmet", "Mustafa", "Ali", "Hüseyin", "Hasan", "İbrahim", "Ibrahim", "İsmail", "Ismail",
-    "Osman", "Yusuf", "Murat", "Ömer", "Omer", "Ramazan", "Halil", "Süleyman", "Suleyman", "Abdullah",
-    "Mahmut", "Recep", "Salih", "Fatih", "Kemal", "Emre", "Burak", "Cem", "Serkan", "Hakan", "Volkan",
-    "Onur", "Kerem", "Selim", "Tolga", "Uğur", "Ugur", "Erkan", "Orhan", "Yasin", "Furkan", "Enes",
-    "Fatma", "Ayşe", "Ayse", "Emine", "Hatice", "Zeynep", "Elif", "Meryem", "Şerife", "Zehra",
-    "Hanife", "Merve", "Esra", "Özlem", "Ozlem", "Yasemin", "Selin", "Ebru", "Derya", "Aylin", "Ece",
-    "Büşra", "Busra", "Gamze", "Tuğba", "Tugba", "Sibel", "Hülya", "Hulya", "Nur", "Seda",
-    # Arabic (transliterated)
-    "Mohammed", "Muhammad", "Mohamed", "Mohammad", "Ahmed", "Ahmad", "Khalid", "Khaled", "Omar", "Umar",
-    "Abdulrahman", "Abdelrahman", "Hassan", "Hussein", "Hussain", "Youssef", "Yousef", "Yusef",
-    "Saeed", "Said", "Sami", "Faisal", "Fahad", "Fahd", "Nasser", "Hamad", "Majid", "Tariq", "Tarek",
-    "Waleed", "Walid", "Karim", "Kareem", "Mahmoud", "Mustafa", "Mostafa", "Ziad", "Ziyad", "Bilal",
-    "Fatima", "Fatimah", "Aisha", "Aysha", "Mariam", "Maryam", "Noura", "Nora", "Sara", "Sarah",
-    "Huda", "Layla", "Leila", "Reem", "Rim", "Hind", "Amal", "Nadia", "Salma", "Rania", "Dina",
-    # English
-    "John", "James", "Michael", "David", "Robert", "William", "Richard", "Thomas", "Mark", "Paul",
-    "Peter", "George", "Daniel", "Andrew", "Steven", "Mary", "Anna", "Emma", "Laura", "Linda",
-    "Susan", "Elizabeth", "Jennifer", "Maria", "Jessica", "Karen",
-    # Arabic script
-    "محمد", "أحمد", "احمد", "علي", "حسن", "حسين", "خالد", "عمر", "عبدالله", "إبراهيم", "ابراهيم",
-    "يوسف", "سامي", "فيصل", "ناصر", "طارق", "وليد", "كريم", "محمود", "مصطفى", "فاطمة", "عائشة",
-    "مريم", "سارة", "نورة", "هدى", "ليلى", "ريم", "هند", "أمل", "نادية", "سلمى",
-}
-_HONORIFIC = r"(?:Mr|Mrs|Ms|Dr|Prof|Sn|Sayın|Bay|Bayan)\.?"
-_CAP = r"[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ'’-]+"
-_ARABIC_WORD = r"[\u0621-\u064A]{2,}"
-_ARABIC_HONORIFIC = r"(?:السيد|السيدة|الأستاذ|الأستاذة|الدكتور|الدكتورة|المهندس|المهندسة|الحاج)"
-
-
-def detect_person_names(text: str | None) -> list[str]:
-    """Person names in free text: a common given name followed by one or two capitalized
-    words (Latin) or one word (Arabic script); a capitalized name after an honorific
-    (Mr, Dr, Sayın …) or before Bey/Hanım; an Arabic name after السيد/الأستاذ/الدكتور …"""
-    if not text:
-        return []
-    found: list[str] = []
-    for m in re.finditer(rf"(?<![\w])({_CAP})((?:\s+{_CAP}){{1,2}})(?![\w])", text):
-        if m.group(1) in GIVEN_NAMES:
-            found.append(m.group(0).strip())
-    for m in re.finditer(rf"(?<![\w]){_HONORIFIC}\s+({_CAP}(?:\s+{_CAP})?)", text):
-        found.append(m.group(1))
-    for m in re.finditer(rf"(?<![\w])({_CAP}(?:\s+{_CAP})?)\s+(?:Bey|Hanım|Hanim)(?![\w])", text):
-        found.append(m.group(1))
-    for m in re.finditer(rf"(?<![\u0621-\u064A])({_ARABIC_WORD})\s+({_ARABIC_WORD})", text):
-        if m.group(1) in GIVEN_NAMES:
-            found.append(m.group(0))
-    for m in re.finditer(rf"{_ARABIC_HONORIFIC}\s+({_ARABIC_WORD}(?:\s+{_ARABIC_WORD})?)", text):
-        found.append(m.group(1))
-    return list(dict.fromkeys(found))
-
-
-class Pseudonymizer:
-    """Replaces identifiers with stable tokens. This is pseudonymization, not anonymization:
-    the organization's originals and the local map still identify people.
-
-    Tokens are salted per engagement, so a token in a shared report cannot be matched to
-    a guessed name without the workspace. Only person names are kept in the map (they are
-    needed to find the same person in later sources); identifiers found by pattern
-    (e-mail, phone, IBAN, national id) are re-derived from the salt and never written down."""
-
-    PERSISTED_KINDS = ("PERSON",)
-
-    def __init__(self, mapping: dict[str, str] | None = None, salt: str = ""):
-        self.mapping: dict[str, str] = mapping or {}
-        self.salt = salt
-
-    def token(self, kind: str, value: str) -> str:
-        key = f"{kind}:{value.strip()}"
-        if key not in self.mapping:
-            digest = hashlib.sha256((self.salt + key).encode()).hexdigest()[:6]
-            self.mapping[key] = f"[{kind}-{digest}]"
-        return self.mapping[key]
-
-    def persisted(self) -> dict[str, str]:
-        return {k: v for k, v in self.mapping.items() if k.split(":", 1)[0] in self.PERSISTED_KINDS}
-
-    def person(self, name: str, role: str | None = None) -> str:
-        tok = self.token("PERSON", name)
-        return f"{role} {tok}" if role else tok
-
-    def known_names(self) -> set[str]:
-        return {k.split(":", 1)[1] for k in self.mapping if k.startswith("PERSON:")}
-
-    def scrub(self, text: str, names: list[str] | None = None) -> str:
-        """Replace every person known to this engagement (from any source) plus
-        `names`, on word boundaries, then identifier patterns."""
-        for name in sorted(self.known_names() | set(names or []), key=len, reverse=True):
-            if name.strip():
-                token = self.person(name)
-                text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", lambda _m, t=token: t, text)
-        for kind, pattern in _PATTERNS:
-            text = pattern.sub(lambda m, k=kind: self.token(k, m.group(0)), text)
-        return text

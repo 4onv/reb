@@ -1,0 +1,10 @@
+Örnek Dolap Sanayi
+Alıcıya beyan, 5 Ekim 2026
+
+1. Siparişler en geç 15 gün içinde teslim edilir.
+2. Hiçbir müşterinin cirodaki payı yüzde 25'i geçmez.
+3. Aylık üretim kapasitesi 200 dolaptır.
+
+Sipariş listesi ve satış faturaları, 1 Ekim 2026 tarihli yazılı onayla paylaşılmıştır.
+
+Selim Kaya, satış müdürü, 0532 000 00 00

@@ -321,6 +321,7 @@ if they share no controller and no derivation ancestry. See
 - **Local-first.** REB stores the ledger in `<workspace>/.reb/`, which is git-ignored automatically. It never copies original files.
 - **Pseudonymized at ingest.** Chat senders, e-mails, phone numbers, IBANs and national ids (Turkish, Saudi, Emirati, Egyptian, Sudanese) are replaced with stable tokens before text is stored. The mapping stays local and never appears in reports. `.reb/` can be opened only by your user account.
 - **Doubtful numbers are hidden.** A bare 10-digit number starting with 1, 2 or 5, or any bare 11-digit number, may be an id or a phone, so it is replaced. It is kept when its column says order, invoice or amount, or when it has a currency, decimals or a code such as `INV-`. Formats REB does not know can still get through.
+- **Customer columns are not hidden.** Values in a column such as `customer_name` are kept, because they may be companies. If yours holds people, rename the column to `employee_name` or remove it before ingesting.
 - **Other names can be missed.** Names inside ordinary text are found by a heuristic. Pass `--name "Full Name"` to `reb ingest` for each person you know is in the file (ingest it again if you notice one later: what is stored is cleaned too), and check the stored text with `reb read` before you share it or connect a hosted model.
 - If your agent sends this data to a hosted model, that is a cross-border transfer under KVKK, GDPR or PDPL. See [docs/LEGAL.md](https://github.com/samimeseik/reb/blob/main/docs/LEGAL.md).
 

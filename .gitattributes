@@ -1,0 +1,4 @@
+# Same line endings everywhere: source ids are computed from file content.
+* text=auto eol=lf
+# Kept byte for byte, as an office program would export it.
+*.csv -text

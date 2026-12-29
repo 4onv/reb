@@ -77,3 +77,23 @@ def test_mistakes_are_reported(tmp_path, old, new, message):
     broken = tmp_path / "my-profile.yaml"
     broken.write_text(text.replace(old, new), encoding="utf-8")
     assert any(message in p for p in problems(broken)), problems(broken)
+
+
+@pytest.mark.parametrize("field, value, expected", [
+    ("allowed_modes", True, "allowed_modes"),
+    ("items", 1, "items"),
+    ("id", ["wrong"], "id must look like"),
+    ("cases", 3, "cases"),
+    ("obligation", "maybe", "obligation"),
+])
+def test_profile_check_reports_bad_types(tmp_path, capsys, field, value, expected):
+    from reb.cli import main
+
+    data = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+    target = data if field in ("allowed_modes", "items") else data["items"][0]
+    target[field] = value
+    path = tmp_path / "my-profile.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert main(["profile-check", str(path)]) == 2
+    error = capsys.readouterr().err
+    assert "invalid_profile" in error and expected in error

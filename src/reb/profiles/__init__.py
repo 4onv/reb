@@ -121,6 +121,14 @@ def profile_problems(path: Path, *, check_id_matches_filename: bool = True) -> l
         if not ok:
             out.append(message)
 
+    def list_field(value: object, where: str) -> list:
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            out.append(f"{where} must be a list")
+            return []
+        return value
+
     def one_of(value: object, allowed: set[str], where: str) -> None:
         check(
             isinstance(value, str) and value in allowed,
@@ -138,12 +146,12 @@ def profile_problems(path: Path, *, check_id_matches_filename: bool = True) -> l
     for key in ("name", "description"):
         check(str(data.get(key) or "").strip(), f"'{key}' is missing")
     check(_ARABIC.search(str(data.get("name_ar") or "")), "'name_ar' is missing or not in Arabic")
-    modes = data.get("allowed_modes") or []
-    check(modes, "'allowed_modes' is missing")
+    modes = list_field(data.get("allowed_modes"), "allowed_modes")
+    check(data.get("allowed_modes"), "'allowed_modes' is missing")
     for mode in modes:
         one_of(mode, {m.value for m in Mode}, "allowed_modes")
-    items = data.get("items") or []
-    check(items, "there are no questions under 'items'")
+    items = list_field(data.get("items"), "items")
+    check(data.get("items"), "there are no questions under 'items'")
     seen: set[str] = set()
     for number, item in enumerate(items, start=1):
         if not isinstance(item, dict):
@@ -156,8 +164,9 @@ def profile_problems(path: Path, *, check_id_matches_filename: bool = True) -> l
             re.fullmatch(r"[a-z0-9]+\.[a-z0-9]+([-_][a-z0-9]+)*", str(item.get("id"))),
             f"{where}: id must look like 'fin.bank-match'",
         )
-        check(item.get("id") not in seen, f"{where}: this id is used twice")
-        seen.add(item.get("id"))
+        if isinstance(item.get("id"), str):
+            check(item["id"] not in seen, f"{where}: this id is used twice")
+            seen.add(item["id"])
         one_of(item.get("layer"), {x.value for x in Layer}, f"{where}: layer")
         one_of(item.get("required_grade"), {g.value for g in Grade}, f"{where}: required_grade")
         check(
@@ -169,13 +178,14 @@ def profile_problems(path: Path, *, check_id_matches_filename: bool = True) -> l
             _ARABIC.search(arabic) and arabic.endswith("؟"),
             f"{where}: 'question_ar' must be an Arabic question ending in ؟",
         )
-        cases = item.get("cases") or []
+        cases = list_field(item.get("cases"), f"{where}: cases")
         for case in cases:
             one_of(case, _CASES, f"{where}: cases")
-        check(
-            bool(cases) == bool(item.get("obligation")),
-            f"{where}: 'obligation: true' and 'cases' go together",
-        )
+        obligation = item.get("obligation", False)
+        if isinstance(obligation, bool):
+            check(bool(cases) == obligation, f"{where}: 'obligation: true' and 'cases' go together")
+        else:
+            out.append(f"{where}: 'obligation' must be true or false")
         hints = item.get("hints") or []
         check(
             isinstance(hints, list) and all(isinstance(h, str) and h.strip() for h in hints),

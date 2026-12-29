@@ -7,3 +7,4 @@ build/
 .reb/
 examples/*/engagement/
 .DS_Store
+first-run/

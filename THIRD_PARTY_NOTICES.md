@@ -39,4 +39,4 @@ SOFTWARE.
 
 Installed only with extras, under their own licenses: pydantic (MIT), PyYAML (MIT),
 mcp (MIT), openpyxl (MIT), pypdf (BSD-3), pytesseract (Apache-2.0), Pillow (MIT-CMU),
-faster-whisper (MIT), pm4py (AGPL-3.0, optional; not imported by default).
+faster-whisper (MIT).

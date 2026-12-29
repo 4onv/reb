@@ -119,22 +119,22 @@ and general use. It has none for building materials.
   said plainly).
 - `tests/test_readme.py` passes, which checks the count.
 
-## 8. Name detection misses names, depending on the word before
+## 8. Measure how many names REB misses
 
-**Programming:** Python, regular expressions. **Difficulty:** medium.
+**Programming:** none for the sentences; a little Python for the count. **Difficulty:** medium.
+**Knowledge:** Arabic, Turkish or Gulf/Sudanese naming habits.
 
-**Why.** This is a privacy gap. In `اتصل يوسف العلي أمس` the name is stored as written, while in
-`ثم اتصل يوسف العلي أمس` it is found. `detect_person_names` reads words in pairs that do not
-overlap, so the word before a name can swallow its first half. The same happens in Latin script:
-`Contact Ahmed Hassan` finds nothing, `The manager Ahmed Hassan left` finds the name. Common names
-such as عثمان and بشير are also missing from `GIVEN_NAMES`.
+**Why.** Names are found with a list and a few rules (`GIVEN_NAMES` in `guardrails.py`). Nobody has
+measured how many are missed. Names standing alone, and family names whose first name is not in
+the list, are known misses.
 
-**Files.** `src/reb/domain/guardrails.py`, `tests/test_engine.py`.
+**Files.** a new `tests/data/names.csv`, `tests/test_engine.py`, `src/reb/domain/guardrails.py`.
 
 **Done when**
-- All four sentences above are handled, in tests that fail before the change.
-- Names are found at the start, middle and end of a sentence in both scripts.
-- Tests show ordinary sentences without names are still unchanged.
+- At least 100 **invented** sentences, in at least two languages, mark every name they contain.
+  No real person or real document.
+- A test prints how many names were found and missed, and fails if the result gets worse.
+- The READMEs' Privacy section gives the measured figure and its limits.
 
 ## 9. Find out what works on Windows
 

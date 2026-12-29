@@ -286,6 +286,8 @@ GIVEN_NAMES = {
     "محمد", "أحمد", "احمد", "علي", "حسن", "حسين", "خالد", "عمر", "عبدالله", "إبراهيم", "ابراهيم",
     "يوسف", "سامي", "فيصل", "ناصر", "طارق", "وليد", "كريم", "محمود", "مصطفى", "فاطمة", "عائشة",
     "مريم", "سارة", "نورة", "هدى", "ليلى", "ريم", "هند", "أمل", "نادية", "سلمى",
+    "عثمان", "بشير", "إدريس", "ادريس", "عبدالرحمن", "عبدالعزيز", "ياسر", "هشام", "معتز", "أسامة",
+    "اسامة", "حمزة", "بلال", "زينب", "خديجة", "آمنة",
 }
 _HONORIFIC = r"(?:Mr|Mrs|Ms|Dr|Prof|Sn|Sayın|Bay|Bayan)\.?"
 _CAP = r"[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ'’-]+"
@@ -293,23 +295,38 @@ _ARABIC_WORD = r"[\u0621-\u064A]{2,}"
 _ARABIC_HONORIFIC = r"(?:السيد|السيدة|الأستاذ|الأستاذة|الدكتور|الدكتورة|المهندس|المهندسة|الحاج)"
 
 
+def _any_of(names: set[str]) -> str:
+    return "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+
+
+# Matching starts AT a given name, so the word before it ("Contact Ahmed Hassan",
+# "اتصل يوسف العلي") can never swallow the first half of the name.
+_LATIN_GIVEN = _any_of({n for n in GIVEN_NAMES if n[0] < "\u0600"})
+_ARABIC_GIVEN = rf"(?:{_any_of({n for n in GIVEN_NAMES if n[0] >= chr(0x600)})}|عبد\s+ال[\u0621-\u064A]{{2,}})"
+_NOT_ARABIC = r"(?![\u0621-\u064A])"
+# One-letter particles are written joined to the name: ويوسف، لأحمد، بخالد
+_ARABIC_PARTICLE = r"[وفبلك]"
+_LATIN_NAME_RE = re.compile(rf"(?<!\w)(?:{_LATIN_GIVEN})(?!\w)(?:\s+{_CAP}){{1,2}}(?!\w)")
+_ARABIC_NAME_RE = re.compile(
+    rf"(?<![\u0621-\u064A]){_ARABIC_PARTICLE}?("
+    rf"{_ARABIC_GIVEN}(?:\s+{_ARABIC_GIVEN}{_NOT_ARABIC})+(?:\s+ال[\u0621-\u064A]{{2,}})?"
+    rf"|{_ARABIC_GIVEN}\s+{_ARABIC_WORD})"
+)
+
+
 def detect_person_names(text: str | None) -> list[str]:
     """Person names in free text: a common given name followed by one or two capitalized
-    words (Latin) or one word (Arabic script); a capitalized name after an honorific
-    (Mr, Dr, Sayın …) or before Bey/Hanım; an Arabic name after السيد/الأستاذ/الدكتور …"""
+    words (Latin) or by further given names or one word (Arabic script); a capitalized name
+    after an honorific (Mr, Dr, Sayın …) or before Bey/Hanım; an Arabic name after
+    السيد/الأستاذ/الدكتور … A given name standing alone, or one not in GIVEN_NAMES, is missed."""
     if not text:
         return []
-    found: list[str] = []
-    for m in re.finditer(rf"(?<![\w])({_CAP})((?:\s+{_CAP}){{1,2}})(?![\w])", text):
-        if m.group(1) in GIVEN_NAMES:
-            found.append(m.group(0).strip())
+    found: list[str] = [m.group(0) for m in _LATIN_NAME_RE.finditer(text)]
     for m in re.finditer(rf"(?<![\w]){_HONORIFIC}\s+({_CAP}(?:\s+{_CAP})?)", text):
         found.append(m.group(1))
     for m in re.finditer(rf"(?<![\w])({_CAP}(?:\s+{_CAP})?)\s+(?:Bey|Hanım|Hanim)(?![\w])", text):
         found.append(m.group(1))
-    for m in re.finditer(rf"(?<![\u0621-\u064A])({_ARABIC_WORD})\s+({_ARABIC_WORD})", text):
-        if m.group(1) in GIVEN_NAMES:
-            found.append(m.group(0))
+    found += [m.group(1) for m in _ARABIC_NAME_RE.finditer(text)]
     for m in re.finditer(rf"{_ARABIC_HONORIFIC}\s+({_ARABIC_WORD}(?:\s+{_ARABIC_WORD})?)", text):
         found.append(m.group(1))
     return list(dict.fromkeys(found))
@@ -353,7 +370,10 @@ class Pseudonymizer:
         for name in sorted(self.known_names() | set(names or []), key=len, reverse=True):
             if name.strip():
                 token = self.person(name)
-                text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", lambda _m, t=token: t, text)
+                particle = _ARABIC_PARTICLE + "?" if re.match(r"[\u0621-\u064A]", name.strip()) else ""
+                text = re.sub(
+                    rf"(?<!\w)({particle}){re.escape(name)}(?!\w)", lambda m, t=token: m.group(1) + t, text
+                )
         for kind, pattern in _PATTERNS:
             text = pattern.sub(lambda m, k=kind: self.token(k, m.group(0)), text)
         return text

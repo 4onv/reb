@@ -291,3 +291,44 @@ def test_kind_override_across_families_needs_reason(tmp_path):
     res = ingest_file(led, f, kind="document", custody="subject_held", origin_party="owner",
                       kind_reason="exported memo table, read as text")
     assert "kind override" in res["source"]["notes"]
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("اتصل يوسف العلي أمس", "يوسف العلي"),
+        ("ثم اتصل يوسف العلي أمس", "يوسف العلي"),
+        ("سلّم الطلب ويوسف العلي وقّعه", "يوسف العلي"),
+        ("المبلغ لأحمد الطيب", "أحمد الطيب"),
+        ("محمد أحمد علي استلم البضاعة", "محمد أحمد علي"),
+        ("قابلت عبد الرحمن الطاهر", "عبد الرحمن الطاهر"),
+        ("المدير عثمان بشير وافق", "عثمان بشير"),
+        ("Contact Ahmed Hassan", "Ahmed Hassan"),
+        ("The manager Ahmed Hassan left", "Ahmed Hassan"),
+        ("Müdür Mehmet Yılmaz onayladı", "Mehmet Yılmaz"),
+        ("Call John Smith Monday", "John Smith"),
+    ],
+)
+def test_names_are_removed_whatever_word_comes_before(text, secret):
+    from reb.domain.guardrails import Pseudonymizer, detect_person_names
+
+    scrubbed = Pseudonymizer(salt="s").scrub(text, detect_person_names(text))
+    for part in secret.split():
+        assert part not in scrubbed
+    assert "[PERSON-" in scrubbed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "تم تسليم الطلبات في الموعد وعلى حساب العميل",
+        "The Contact Centre handles Orders and Returns",
+        "Sipariş Takip Sistemi her sabah açılır",
+        "ارتفع الإنتاج في الربع الثالث",
+    ],
+)
+def test_sentences_without_names_are_unchanged(text):
+    from reb.domain.guardrails import Pseudonymizer, detect_person_names
+
+    assert detect_person_names(text) == []
+    assert Pseudonymizer(salt="s").scrub(text, []) == text

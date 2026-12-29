@@ -38,6 +38,14 @@ repository, without a tag, so everything below is new to anyone installing from 
 - The crawler refuses private and loopback addresses.
 - New `ngo-funder` profile.
 
+### Fixed
+- Names are found whatever word comes before them. Before, `Contact Ahmed Hassan` and
+  `اتصل يوسف العلي` were stored as written. Joined Arabic particles (ويوسف، لأحمد), names of
+  three words and عبد الـ… names are covered too.
+
+### Removed
+- The `process` extra. It installed pm4py (AGPL-3.0), which no code used.
+
 ### Known limits
 - Whether REB gives better results than a careful agent with a plain evidence table has
   not been measured.

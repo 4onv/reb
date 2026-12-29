@@ -204,6 +204,17 @@ _REASONS_AR = [
 ]
 
 
+# Questions and next steps that REB itself writes into the ledger.
+_QUESTIONS_AR = [
+    (r"Why does the stated (.+) \((\S+) ?(.*?) ?\) differ from the enacted .+ \((\S+) ?.*?\)\?",
+     r"لماذا يختلف المُعلَن عن الفعلي في \1؟ المُعلَن: \2 \3، والفعلي: \4 \3"),
+    (r"Extend the record period and re-measure\.", "وسّع فترة السجلات وأعد القياس."),
+    (r"Is source (\w+) copied from source (\w+)\? Most of the text of one appears in the other\.",
+     r"هل المصدر \1 منقول عن المصدر \2؟ معظم نص أحدهما موجود في الآخر."),
+    (r"If it is a copy, re-ingest (\w+) with upstream_ids=\[(\w+)\]\.",
+     r"إن كان منقولاً فأعد إدخال \1 مع upstream_ids=[\2]."),
+]
+_UNITS_AR = {" days": " يوم", " %": "%"}
 _CASES_AR = {"happy_path": "يوم عادي", "exception_rework": "خطأ وإعادة عمل", "peak_load": "وقت الذروة",
              "staff_absence": "غياب الشخص الأساسي", "supplier_failure": "مورد لم يسلّم"}
 
@@ -214,6 +225,17 @@ def _reason(text: str, lang: str) -> str:
             if re.fullmatch(pattern, text):
                 text = re.sub(pattern, arabic, text)
                 return re.sub("|".join(_CASES_AR), lambda m: _CASES_AR[m.group()], text)
+    return text
+
+
+def _question(text: str, lang: str) -> str:
+    if lang == "ar":
+        for pattern, arabic in _QUESTIONS_AR:
+            if re.fullmatch(pattern, text):
+                text = re.sub(pattern, arabic, text)
+                for unit, name in _UNITS_AR.items():
+                    text = text.replace(unit, name)
+                return text
     return text
 
 
@@ -298,7 +320,8 @@ def render_report(ledger: Ledger, *, language: str | None = None, profile: str |
         w(f"- {c.statement} — {_side(c.evidence_ids)} ⟂ {_side(c.contradicting_evidence_ids)}"
           f" · {t['status'][c.status.value]}")
     for u in contra_unk:
-        w(f"- {u.question} (`{u.id}`)")
+        probe = f" · {t['probe']}: {_question(u.recommended_probes[0], lang)}" if u.recommended_probes else ""
+        w(f"- {_question(u.question, lang)} (`{u.id}`){probe}")
     w("")
 
     w(f"## {t['open_unknowns']}\n")
@@ -311,8 +334,8 @@ def render_report(ledger: Ledger, *, language: str | None = None, profile: str |
         w(t["none"] + "\n")
     for u in open_unk:
         needs = f" · {t['needs']}: {u.required_authority.value}" if u.required_authority else ""
-        probe = f" · {t['probe']}: {u.recommended_probes[0]}" if u.recommended_probes else ""
-        w(f"- {u.question} (`{u.id}`, {u.status.value}){needs}{probe}")
+        probe = f" · {t['probe']}: {_question(u.recommended_probes[0], lang)}" if u.recommended_probes else ""
+        w(f"- {_question(u.question, lang)} (`{u.id}`, {u.status.value}){needs}{probe}")
     w("")
 
     resolved = [u for u in ledger.data.unknowns.values() if u.status == UnknownStatus.RESOLVED and u.resolution]

@@ -12,7 +12,7 @@ import re
 
 from .errors import RebError
 from .models import Authority, Custody, Engagement, Mode, Source, SourceKind
-from .privacy import GIVEN_NAMES, Pseudonymizer, detect_person_names  # noqa: F401 — part of the guardrails
+from .privacy import GIVEN_NAMES, Pseudonymizer, detect_person_names, is_role_label  # noqa: F401 — part of the guardrails
 
 PUBLIC_ALLOWED_KINDS = {
     SourceKind.PUBLIC_RECORD,

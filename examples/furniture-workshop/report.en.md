@@ -66,7 +66,7 @@
 
 ## Contradictions (stated vs enacted)
 
-- Why does the stated lead_time_days (10 days) differ from the enacted lead_time_days (14.9 days)? (`unk_0b07fd610764`)
+- Why does the stated lead_time_days (10 days) differ from the enacted lead_time_days (14.9 days)? (`unk_0b07fd610764`) · next probe: Extend the record period and re-measure.
 
 ## Open unknowns
 

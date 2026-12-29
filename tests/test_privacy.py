@@ -103,6 +103,13 @@ def test_a_known_short_name_does_not_cut_longer_words():
     assert out.startswith("كريم وسام و[PERSON-") and "ريم" not in out[4:]
 
 
+def test_a_known_name_joined_to_a_phone_or_address_is_replaced():
+    p = Pseudonymizer(salt="s")
+    p.learn(["أحمد", "Ahmet"])
+    out = p.scrub("أحمد0501234567 Ahmet@acme.example")
+    assert "أحمد" not in out and "Ahmet" not in out and "acme" not in out
+
+
 @pytest.mark.parametrize("unit", ["a", "a.", "a@", "x@a.", "A-", "Ab ", "1", "0 ", "05 ", "+1", "1-", "TR12 ", "ABCD ",
                                   " ", "\n", "Ali ", "علي ", "محمد ", "Dr ", "السيد ", "0501234567 "])
 def test_scrubbing_time_grows_linearly(unit):
@@ -156,6 +163,14 @@ def test_names_in_titles_notes_and_file_names_are_hidden(ledger, tmp_path):
     b = ingest_file(ledger, memo, custody="subject_held", origin_party="owner", notes="sent by Selim Kaya")["source"]
     assert "Zübeyde" not in a["title"] and "Mehmet" not in b["title"] and "Selim" not in b["notes"]
     assert all(n not in _everything(ledger) for n in ("Zübeyde", "Yılmaz", "Mehmet", "Selim"))
+
+
+def test_a_sender_saved_as_a_role_is_not_a_person(ledger, tmp_path):
+    chat = _file(tmp_path, "c.txt", "16.10.2026 09:15 - الورشة: جاهز\n16.10.2026 09:16 - Office: tamam\n"
+                 "16.10.2026 09:17 - Gürkan Boya: tamam\n")
+    src = ingest_file(ledger, chat, custody="subject_held", origin_party="o", legal_basis="c")["source"]
+    text = ledger.source_text(src["id"])
+    assert "الورشة" in text and "Office" in text and "Gürkan" not in text
 
 
 def test_crawled_pages_and_observations_go_through_name_detection(ledger, monkeypatch):

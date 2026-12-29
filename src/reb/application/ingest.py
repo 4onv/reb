@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..domain.errors import RebError
-from ..domain.guardrails import check_kind_override, check_vocabulary, detect_person_names
+from ..domain.guardrails import check_kind_override, check_vocabulary, detect_person_names, is_role_label
 from ..domain.ledger import Ledger
 from ..domain.models import Confidence, Custody, SourceKind
 from ..providers import default_authority, detect_kind, extract
@@ -86,7 +86,8 @@ def ingest_file(
     if extraction.tokenized_text and text is not None:
         text = extraction.tokenized_text(pseudo.identifier)
     added = ledger.add_names(names or [])
-    source, created = ledger.add_source(text=text, names=[*extraction.names, *_title_names(path)],
+    people = [n for n in extraction.names if not is_role_label(n)]
+    source, created = ledger.add_source(text=text, names=[*people, *_title_names(path)],
                                         encoding=extraction.encoding, **spec)
     authority = default_authority(source.kind, source.custody)
     evidence = []

@@ -259,9 +259,9 @@ _THINGS = set(  # an organization, place, document or date: the word before it i
     "Store Shop Factory Workshop Office Department Team Restaurant Cafe Market Bank January February March April May "
     "June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday "
     "Tekstil Ticaret Sanayi Şirketi Şirket Mobilya Gıda İnşaat Lojistik Otel Oteli Hastanesi Okulu Caddesi Cad Sokak "
-    "Mahallesi Mah Fatura Sipariş Toplam Tutar Adet Tarih Fabrika Fabrikası Atölye Atölyesi Mağazası Market "
+    "Mahallesi Mah Ofis Muhasebe Depo Fatura Sipariş Toplam Tutar Adet Tarih Fabrika Fabrikası Atölye Atölyesi Mağazası Market "
     "المبيعات المشتريات الشركة المصنع المشروع العقد المنتج الأداء الجودة العملاء الموردين الإنتاج البطارية الجهاز "
-    "المعدات المكائن الحساب الفاتورة الطلب الطلبات المخزن المستودع المكتب القسم الإدارة الموقع السوق المبنى الخدمة "
+    "المعدات المكائن الورشة الحسابات المحاسبة التوصيل الحساب الفاتورة الطلب الطلبات المخزن المستودع المكتب القسم الإدارة الموقع السوق المبنى الخدمة "
     "المادة الافتراضي المتوقع السعر الكمية الجدول التقرير النظام الموعد الشوكولاتة البشرة الشعر الترطيب الأساس "
     "شركة مصنع مشروع حساب مبلغ طلب فاتورة أساس".split())
 _AFTER_NAME = set(  # verbs and function words that often follow a name
@@ -330,6 +330,12 @@ def _is_arabic_surname(word: str) -> bool:
     if folded in _STOP_FOLDED or not folded.startswith("ال"):
         return False
     return (folded.endswith("ي") and len(folded) >= 6) or folded[2:] in _GIVEN_FOLDED
+
+
+def is_role_label(name: str) -> bool:
+    """A chat sender saved as "Office" or "الورشة" is not a person; hiding the word would
+    remove it from every document."""
+    return all(fold_name(w) in _STOP_FOLDED for w in name.split())
 
 
 def _latin_name(first: str, rest: str) -> str | None:
@@ -544,4 +550,5 @@ class Pseudonymizer:
         for name in names or []:
             if name.strip():
                 self.person(name)
-        return self.scrub_identifiers(self.scrub_names(text))
+        # Identifiers first: the name in أحمد0501234567 or Ahmet@acme.example is only free afterwards.
+        return self.scrub_names(self.scrub_identifiers(text))

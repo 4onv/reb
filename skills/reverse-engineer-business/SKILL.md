@@ -37,7 +37,7 @@ Decide **whose organization this is**:
 In public mode, never obtain internal information of a non-consenting organization, contact its staff for it, draft pretexts, log in, or bypass captchas.
 
 For "how does X work / rebuild it", use profile **`blueprint`**. Other profiles:
-`sop-replication`, `dd-evidence`, `factory-capacity`, `hiring-system`, `it-systems`, `desk-scan`.
+`sop-replication`, `dd-evidence`, `factory-capacity`, `hiring-system`, `it-systems`, `ngo-funder`, `desk-scan`.
 
 ## The deep-analysis playbook (follow every step, in order)
 

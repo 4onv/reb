@@ -1,0 +1,30 @@
+# Profile template / قالب ملف تشغيل
+# Copy it to src/reb/profiles/<your-id>.yaml and replace the text.
+# انسخه إلى src/reb/profiles/<your-id>.yaml ثم غيّر النصوص.
+# Guide: docs/PROFILE_GUIDE.md      الدليل بالعربية: docs/PROFILE_GUIDE.ar.md
+#
+# This sample is about matching bank receipts to sales invoices. It is an illustration,
+# not a reviewed accounting checklist.
+
+id: my-profile
+name: Bank and invoice match (sample)
+name_ar: مطابقة البنك مع الفواتير (نموذج)
+description: >
+  One or two sentences in English: what this checklist helps to find out,
+  for whom, and what it does not cover.
+allowed_modes: [self, engaged]
+items:
+  - id: fin.bank-match
+    layer: finance
+    question: Which bank receipts can be matched to a sales invoice, and which cannot?
+    question_ar: أي إيداعات بنكية يمكن مطابقتها بفاتورة بيع، وأيها لا يمكن؟
+    required_grade: B
+    obligation: true
+    cases: [happy_path, exception_rework]
+    hints: [bank statement pulled live by the owner, sales invoice list for the same months]
+  - id: fin.unmatched
+    layer: finance
+    question: Who follows up receipts that match no invoice, and how quickly?
+    question_ar: من يتابع الإيداعات التي لا تقابلها فاتورة، وخلال كم يوم؟
+    required_grade: C
+    hints: [interview with the accountant, notes or messages about open items]
